@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ออบซิเดียน // ศูนย์ควบคุมภารกิจ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --surface:#0c1324;
+    --surface-container-lowest:#070d1f;
+    --surface-container-low:#151b2d;
+    --surface-container:#191f31;
+    --surface-container-high:#23293c;
+    --surface-container-highest:#2e3447;
+    --surface-bright:#33394c;
+    --on-surface:#dce1fb;
+    --outline:#a78b7d;
+    --outline-variant:#584237;
+    --primary:#ffb690;
+    --primary-container:#f97316;
+    --on-primary-container:#582200;
+    --secondary:#bec6e0;
+    --secondary-container:#3f465c;
+    --on-secondary-container:#adb4ce;
+    --tertiary:#b9c7e0;
+    --tertiary-container:#8d9bb2;
+    --on-tertiary-container:#253346;
+    --error:#ffb4ab;
+    --error-container:#93000a;
+    --on-error-container:#ffdad6;
+    --success:#7fb98a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--surface);
+    color:var(--on-surface);
+    font-family:'Kanit',sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:1440px;margin:0 auto;padding:24px 24px 64px;position:relative;z-index:1;}
+
+  .scanlines{
+    position:fixed;inset:0;pointer-events:none;z-index:40;
+    background:repeating-linear-gradient(to bottom, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 1px, transparent 1px, transparent 3px);
+    mix-blend-mode:overlay;
+    animation:scan-drift 9s linear infinite;
+  }
+  @keyframes scan-drift{0%{background-position:0 0;}100%{background-position:0 60px;}}
+  .vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:39;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(3,6,15,0.55) 100%);
+  }
+  .noise-flash{position:fixed;inset:0;pointer-events:none;z-index:41;background:transparent;opacity:0;}
+  .noise-flash.active{
+    opacity:0.06;
+    background:repeating-linear-gradient(0deg, var(--primary) 0px, transparent 2px, transparent 4px);
+    animation:noise-pop .12s steps(2,end);
+  }
+  @keyframes noise-pop{0%{opacity:0.14;}100%{opacity:0;}}
+
+  @keyframes glitch-shift{
+    0%{transform:translate(0,0);filter:none;}
+    20%{transform:translate(-2px,1px);filter:hue-rotate(8deg);}
+    40%{transform:translate(2px,-1px);filter:hue-rotate(-6deg);}
+    60%{transform:translate(-1px,0);filter:none;}
+    80%{transform:translate(1px,1px);filter:hue-rotate(4deg);}
+    100%{transform:translate(0,0);filter:none;}
+  }
+  .glitch-burst{animation:glitch-shift .28s steps(3,end);}
+
+  .glitch-title{position:relative;display:inline-block;}
+  .glitch-title span.gt-base{position:relative;z-index:2;}
+  .glitch-title::before,.glitch-title::after{
+    content:attr(data-text);position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;background:transparent;
+  }
+  .glitch-title::before{color:var(--error);z-index:1;animation:glitch-a 4.2s infinite steps(2,end);clip-path:inset(0 0 60% 0);}
+  .glitch-title::after{color:var(--tertiary);z-index:1;animation:glitch-b 3.6s infinite steps(2,end);clip-path:inset(50% 0 0 0);}
+  @keyframes glitch-a{0%,88%,100%{opacity:0;}89%{opacity:.85;transform:translate(-2px,-1px);}92%{opacity:.85;transform:translate(2px,1px);clip-path:inset(20% 0 30% 0);}95%{opacity:0;}}
+  @keyframes glitch-b{0%,90%,100%{opacity:0;}91%{opacity:.8;transform:translate(2px,1px);}94%{opacity:.8;transform:translate(-2px,0);clip-path:inset(10% 0 55% 0);}97%{opacity:0;}}
+
+  @keyframes flicker-border{0%,100%{border-color:var(--outline-variant);}50%{border-color:var(--primary);}}
+  .flicker-active{animation:flicker-border .15s steps(2,end) 2;}
+
+  .panel, .hud, .hero{position:relative;}
+  .panel::before,.panel::after,.hud::before,.hud::after,.hero::before,.hero::after{
+    content:'';position:absolute;width:10px;height:10px;border:1px solid var(--outline);opacity:0.6;pointer-events:none;
+  }
+  .panel::before,.hud::before,.hero::before{top:-1px;left:-1px;border-right:none;border-bottom:none;}
+  .panel::after,.hud::after,.hero::after{bottom:-1px;right:-1px;border-left:none;border-top:none;}
+
+  @keyframes row-glitch{0%{transform:translateX(0);}25%{transform:translateX(-2px);}50%{transform:translateX(1px);}75%{transform:translateX(-1px);}100%{transform:translateX(0);}}
+  .task-row:hover{animation:row-glitch .18s steps(4,end);}
+
+  .btn-primary,.btn-outline{position:relative;overflow:hidden;}
+  .btn-primary::after,.btn-outline::after{
+    content:'';position:absolute;top:0;left:-120%;width:60%;height:100%;
+    background:linear-gradient(115deg, transparent, rgba(255,255,255,0.25), transparent);
+    transition:left .5s ease;
+  }
+  .btn-primary:hover::after,.btn-outline:hover::after{left:130%;}
+  .btn-primary:hover,.btn-outline:hover{animation:glitch-shift .22s steps(3,end);}
+
+  .boot-overlay{
+    position:fixed;inset:0;z-index:100;background:var(--surface-container-lowest);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;
+    font-family:'Kanit',sans-serif;color:var(--primary);
+    animation:boot-fade 1.8s ease forwards;
+  }
+  .boot-overlay .line{font-size:13px;opacity:0.85;letter-spacing:0.02em;}
+  .boot-overlay .bar{width:240px;height:3px;background:var(--surface-container-high);position:relative;overflow:hidden;border-radius:2px;}
+  .boot-overlay .bar::after{content:'';position:absolute;top:0;left:0;height:100%;width:100%;background:var(--primary-container);animation:boot-load 1.2s ease-in-out forwards;}
+  @keyframes boot-load{from{width:0%;}to{width:100%;}}
+  @keyframes boot-fade{0%,70%{opacity:1;}100%{opacity:0;visibility:hidden;}}
+
+  .hero{
+    display:flex;align-items:center;gap:24px;
+    background:radial-gradient(ellipse at 20% 30%, rgba(249,115,22,0.12), transparent 60%), var(--surface-container-low);
+    border:1px solid var(--outline-variant);border-radius:6px;padding:20px 24px;margin-bottom:24px;flex-wrap:wrap;
+  }
+  .hero img{width:120px;height:120px;object-fit:contain;filter:drop-shadow(0 0 18px rgba(255,182,144,0.25));flex-shrink:0;}
+  .hero-text{flex:1;min-width:220px;}
+  .hero-eyebrow{font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--outline);margin-bottom:6px;}
+  .hero-text h2{margin:0 0 8px;font-size:22px;font-weight:700;letter-spacing:0.01em;}
+  .hero-text p{margin:0;font-size:13px;color:var(--secondary);line-height:1.6;max-width:520px;}
+
+  .hud{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;
+    padding:16px 20px;background:var(--surface-container-low);border:1px solid var(--outline-variant);border-radius:6px;margin-bottom:24px;
+  }
+  .hud-title{display:flex;align-items:center;gap:12px;}
+  .hud-title .dot{width:8px;height:8px;border-radius:50%;background:var(--primary);box-shadow:0 0 8px 2px rgba(255,182,144,0.55);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .hud-title h1{font-size:20px;font-weight:700;letter-spacing:0.02em;margin:0;}
+  .hud-title span.tag{font-size:11px;color:var(--outline);letter-spacing:0.06em;border:1px solid var(--outline-variant);padding:2px 6px;border-radius:2px;}
+  .hud-stats{display:flex;gap:0;flex-wrap:wrap;}
+  .hud-stat{padding:0 18px;border-right:1px solid var(--outline-variant);text-align:center;}
+  .hud-stat:last-child{border-right:none;}
+  .hud-stat .val{font-size:20px;font-weight:700;}
+  .hud-stat .lbl{font-size:11px;letter-spacing:0.04em;color:var(--outline);margin-top:2px;}
+  .hud-stat.overdue .val{color:var(--error);}
+  .hud-stat.done .val{color:var(--success);}
+  .hud-stat.active .val{color:var(--primary);}
+  .tg-status{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 12px;border-radius:2px;border:1px solid var(--outline-variant);}
+  .tg-status .dot2{width:6px;height:6px;border-radius:50%;}
+  .tg-status.connected .dot2{background:var(--success);}
+  .tg-status.disconnected .dot2{background:var(--error);}
+
+  .grid{display:grid;grid-template-columns:260px 1fr 320px;gap:20px;align-items:start;}
+  @media (max-width:1100px){.grid{grid-template-columns:1fr;}}
+
+  .panel{background:var(--surface-container);border:1px solid var(--outline-variant);border-radius:6px;padding:16px;}
+  .panel + .panel{margin-top:20px;}
+  .panel-header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--outline-variant);padding-bottom:10px;margin-bottom:14px;}
+  .panel-header h2{font-size:13px;letter-spacing:0.03em;color:var(--outline);margin:0;font-weight:500;}
+
+  .filter-group{margin-bottom:18px;}
+  .chip-row{display:flex;flex-wrap:wrap;gap:6px;}
+  .chip{font-size:12px;padding:5px 10px;border-radius:2px;background:var(--surface-container-high);color:var(--secondary);border:1px solid transparent;cursor:pointer;user-select:none;transition:background .15s;}
+  .chip:hover{background:var(--surface-bright);}
+  .chip.active{color:var(--primary);background:var(--surface-container-highest);border-color:var(--primary);}
+
+  button{font-family:'Kanit',sans-serif;cursor:pointer;}
+  .btn-primary{background:var(--primary-container);color:var(--on-primary-container);border:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:4px;width:100%;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-primary:disabled{opacity:0.5;cursor:not-allowed;filter:none;animation:none;}
+  .btn-outline{background:transparent;border:1px solid var(--outline);color:var(--secondary);font-size:13px;padding:8px 14px;border-radius:4px;}
+  .btn-outline:hover{border-color:var(--primary);color:var(--primary);}
+  .btn-ghost{background:none;border:none;color:var(--outline);font-size:12px;padding:4px 6px;}
+  .btn-ghost:hover{color:var(--primary);}
+
+  .task-row{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;margin-bottom:2px;border-left:2px solid transparent;border-radius:4px;transition:background .12s;}
+  .task-row:hover{background:rgba(255,255,255,0.05);border-left:2px solid var(--primary);}
+  .task-row.done{opacity:0.5;}
+  .task-row.overdue{border-left:2px solid var(--error);}
+  .checkbox{width:18px;height:18px;border-radius:4px;border:1px solid var(--outline);flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;background:var(--surface-container-lowest);}
+  .checkbox.checked{background:var(--primary-container);border-color:var(--primary-container);color:var(--on-primary-container);font-size:12px;font-weight:700;}
+  .task-main{flex:1;min-width:0;}
+  .task-title{font-size:14px;font-weight:500;}
+  .task-title.done{text-decoration:line-through;color:var(--outline);}
+  .task-meta{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap;}
+  .tag{font-size:11px;padding:2px 7px;border-radius:2px;font-weight:500;}
+  .tag.cat{background:var(--secondary-container);color:var(--on-secondary-container);}
+  .tag.p-critical{background:var(--error-container);color:var(--on-error-container);}
+  .tag.p-high{background:var(--primary-container);color:var(--on-primary-container);}
+  .tag.p-medium{background:var(--surface-container-highest);color:var(--tertiary);}
+  .tag.p-low{background:var(--surface-container-high);color:var(--outline);}
+  .due{font-size:12px;color:var(--outline);}
+  .due.overdue{color:var(--error);}
+  .task-actions{display:flex;gap:4px;}
+  .empty-state{text-align:center;padding:40px 10px;color:var(--outline);font-size:13px;}
+
+  .modal-backdrop{position:fixed;inset:0;background:rgba(3,6,15,0.7);display:none;align-items:center;justify-content:center;z-index:50;}
+  .modal-backdrop.open{display:flex;}
+  .modal{background:var(--surface-container-high);border:1px solid var(--outline-variant);border-radius:6px;padding:20px;width:100%;max-width:420px;}
+  .modal h3{margin:0 0 16px;font-size:16px;letter-spacing:0.02em;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;color:var(--outline);margin-bottom:6px;}
+  .field input,.field select{width:100%;background:var(--surface-container-lowest);border:1px solid var(--outline-variant);color:var(--on-surface);padding:9px 10px;border-radius:4px;font-family:'Kanit',sans-serif;font-size:14px;}
+  .field input:focus,.field select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(255,182,144,0.15);}
+  .field-row{display:flex;gap:10px;}
+  .field-row .field{flex:1;}
+  .modal-actions{display:flex;gap:10px;margin-top:18px;}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--outline-variant);}
+  .toggle-row:last-child{border-bottom:none;}
+  .toggle-row .t-label{font-size:13px;}
+  .toggle-row .t-sub{font-size:12px;color:var(--outline);margin-top:2px;}
+  .switch{width:34px;height:18px;border-radius:9999px;background:var(--surface-container-highest);position:relative;cursor:pointer;flex-shrink:0;}
+  .switch.on{background:var(--primary-container);}
+  .switch::after{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:var(--on-surface);top:2px;left:2px;transition:left .15s;}
+  .switch.on::after{left:18px;background:var(--on-primary-container);}
+  .offset-input{width:56px;background:var(--surface-container-lowest);border:1px solid var(--outline-variant);color:var(--on-surface);border-radius:4px;padding:4px 6px;font-family:'Kanit',sans-serif;font-size:13px;text-align:center;}
+
+  .link-box{
+    background:var(--surface-container-lowest);border:1px dashed var(--outline-variant);border-radius:4px;
+    padding:12px;margin-top:10px;font-size:12px;color:var(--secondary);word-break:break-all;
+  }
+  .link-box a{color:var(--primary);}
+
+  .log{max-height:220px;overflow-y:auto;font-size:12px;}
+  .log-entry{padding:7px 0;border-bottom:1px solid var(--outline-variant);display:flex;gap:8px;}
+  .log-entry:last-child{border-bottom:none;}
+  .log-entry .ts{color:var(--outline);flex-shrink:0;}
+  .log-tag{padding:1px 5px;border-radius:2px;font-size:10px;flex-shrink:0;height:fit-content;}
+  .log-tag.reminder{background:var(--primary-container);color:var(--on-primary-container);}
+  .log-tag.overdue{background:var(--error-container);color:var(--on-error-container);}
+  .log-tag.digest{background:var(--secondary-container);color:var(--on-secondary-container);}
+  .log-tag.assign{background:var(--tertiary-container);color:var(--on-tertiary-container);}
+  .log-tag.test{background:var(--surface-container-highest);color:var(--secondary);}
+  .log-msg{color:var(--on-surface);opacity:0.9;}
+  .sim-bar{display:flex;gap:8px;margin-top:12px;}
+  .sim-bar button{flex:1;}
+
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-thumb{background:var(--surface-bright);border-radius:9999px;}
+
+  @media (prefers-reduced-motion: reduce){
+    .scanlines,.noise-flash,.glitch-title::before,.glitch-title::after,
+    .task-row:hover,.btn-primary:hover,.btn-outline:hover,.glitch-burst,.boot-overlay{animation:none !important;}
+    .boot-overlay{display:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="boot-overlay" id="bootOverlay">
+  <div class="line">// กำลังเชื่อมต่อสัญญาณ...</div>
+  <div class="bar"></div>
+  <div class="line" style="font-size:11px;color:var(--outline);">โปรโตคอลออบซิเดียน · รุ่นฮาซาร์ด</div>
+</div>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="noise-flash" id="noiseFlash"></div>
+
+<div class="app">
+
+  <div class="hero">
+    <img src="/assets/hero.png" alt="มาสคอตประจำระบบ">
+    <div class="hero-text">
+      <div class="hero-eyebrow">หน่วยเฝ้าระวังประจำศูนย์บัญชาการ</div>
+      <h2>ยืนหนึ่งในสายหมอกแดง เฝ้าดูทุกภารกิจไม่ให้หลุดกำหนด</h2>
+      <p>ระบบติดตามภารกิจสไตล์ปฏิบัติการ พร้อมส่งสัญญาณแจ้งเตือนตรงถึง Telegram ของคุณ ไม่ว่าจะใกล้ครบกำหนด เกินกำหนด หรือมีภารกิจใหม่เข้ามา</p>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="hud-title">
+      <div class="dot"></div>
+      <h1 class="glitch-title" data-text="ออบซิเดียน // ศูนย์ควบคุมภารกิจ"><span class="gt-base">ออบซิเดียน // ศูนย์ควบคุมภารกิจ</span></h1>
+      <span class="tag">รุ่นฮาซาร์ด</span>
+    </div>
+    <div class="hud-stats" id="hudStats"></div>
+    <div class="tg-status disconnected" id="tgStatus">
+      <div class="dot2"></div>
+      <span id="tgStatusText">กำลังตรวจสอบ...</span>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <div>
+      <div class="panel">
+        <div class="panel-header"><h2>เพิ่มภารกิจ</h2></div>
+        <button class="btn-primary" onclick="openModal()">+ เพิ่มภารกิจ</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>หมวดหมู่</h2></div>
+        <div class="filter-group"><div class="chip-row" id="categoryFilters"></div></div>
+        <div class="panel-header" style="margin-top:6px;"><h2>ระดับความสำคัญ</h2></div>
+        <div class="filter-group"><div class="chip-row" id="priorityFilters"></div></div>
+        <div class="panel-header" style="margin-top:6px;"><h2>สถานะ</h2></div>
+        <div class="chip-row" id="statusFilters"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>รายการภารกิจ</h2>
+        <span style="font-size:12px;color:var(--outline);" id="listCount"></span>
+      </div>
+      <div id="taskList"></div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-header"><h2>การเชื่อมต่อ Telegram</h2></div>
+        <p style="font-size:12px;color:var(--secondary);margin:0 0 10px;">
+          กดปุ่มด้านล่างเพื่อรับลิงก์เชื่อมต่อ แล้วเปิดลิงก์นั้นใน Telegram (บอทจะจับคู่แชทให้อัตโนมัติ ไม่ต้องกรอก Chat ID เอง)
+        </p>
+        <button class="btn-outline" style="width:100%;" id="linkBtn" onclick="requestLink()">รับลิงก์เชื่อมต่อ</button>
+        <div class="link-box" id="linkBox" style="display:none;"></div>
+        <button class="btn-ghost" style="margin-top:8px;" onclick="disconnectTelegram()">ยกเลิกการเชื่อมต่อ</button>
+
+        <div style="margin-top:16px;">
+          <div class="toggle-row">
+            <div>
+              <div class="t-label">แจ้งเตือนก่อนถึงกำหนด</div>
+              <div class="t-sub">แจ้งล่วงหน้า <input class="offset-input" type="number" id="offsetMinutes" value="30" min="1" onchange="updateSettings()"> นาทีก่อนถึงกำหนด</div>
+            </div>
+            <div class="switch on" id="sw-reminder_enabled" onclick="toggleSwitch('reminder_enabled')"></div>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="t-label">แจ้งเตือนเมื่อเกินกำหนด</div>
+              <div class="t-sub">แจ้งทันทีเมื่อภารกิจเลยเวลาที่กำหนด</div>
+            </div>
+            <div class="switch on" id="sw-overdue_enabled" onclick="toggleSwitch('overdue_enabled')"></div>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="t-label">สรุปประจำวัน</div>
+              <div class="t-sub">สรุปเวลา <input class="offset-input" type="number" id="digestHour" value="8" min="0" max="23" onchange="updateSettings()"> น. ทุกวัน</div>
+            </div>
+            <div class="switch on" id="sw-digest_enabled" onclick="toggleSwitch('digest_enabled')"></div>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="t-label">แจ้งเตือนการมอบหมายงาน</div>
+              <div class="t-sub">แจ้งทันทีเมื่อมีการเพิ่มภารกิจใหม่</div>
+            </div>
+            <div class="switch" id="sw-assign_enabled" onclick="toggleSwitch('assign_enabled')"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>บันทึกการส่งข้อความ</h2></div>
+        <div class="log" id="log"></div>
+        <div class="sim-bar">
+          <button class="btn-outline" onclick="sendTest()">🧪 ทดสอบส่งข้อความ</button>
+          <button class="btn-ghost" onclick="clearLog()">ล้างบันทึก</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h3 id="modalTitle">ภารกิจใหม่</h3>
+    <input type="hidden" id="editId">
+    <div class="field">
+      <label>ชื่อภารกิจ</label>
+      <input type="text" id="fTitle" placeholder="เช่น ส่งรายงานปฏิบัติการ">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>หมวดหมู่</label>
+        <select id="fCategory">
+          <option>งาน</option>
+          <option>ส่วนตัว</option>
+          <option>ปฏิบัติการ</option>
+          <option>ซ่อมบำรุง</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>ระดับความสำคัญ</label>
+        <select id="fPriority">
+          <option value="critical">วิกฤต</option>
+          <option value="high" selected>สูง</option>
+          <option value="medium">ปานกลาง</option>
+          <option value="low">ต่ำ</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>วันครบกำหนด</label><input type="date" id="fDate"></div>
+      <div class="field"><label>เวลาครบกำหนด</label><input type="time" id="fTime"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" style="flex:1;" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn-primary" style="flex:1;" onclick="saveTask()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+let tasks = [];
+let notifSettings = {};
+let activeFilters = { category:'all', priority:'all', status:'all' };
+let logEntries = [];
+let telegramConnected = false;
+let editingId = null;
+
+const PRIORITY_LABELS = { critical:'วิกฤต', high:'สูง', medium:'ปานกลาง', low:'ต่ำ' };
+function priorityLabel(p){ return PRIORITY_LABELS[p] || p; }
+
+async function api(path, opts){
+  const res = await fetch(API + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  if(!res.ok){
+    const err = await res.json().catch(()=>({error:'เกิดข้อผิดพลาด'}));
+    throw new Error(err.error || 'เกิดข้อผิดพลาด');
+  }
+  if(res.status === 204) return null;
+  return res.json();
+}
+
+function prefersReducedMotion(){
+  return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+async function loadAll(){
+  try{
+    const [taskData, settingsData, statusData, logData] = await Promise.all([
+      api('/tasks'),
+      api('/settings'),
+      api('/telegram/status'),
+      api('/telegram/log?limit=40'),
+    ]);
+    tasks = taskData;
+    notifSettings = settingsData;
+    telegramConnected = statusData.connected;
+    logEntries = logData;
+    syncSettingsUI();
+    render();
+  }catch(e){
+    console.error('โหลดข้อมูลล้มเหลว', e);
+  }
+}
+
+function syncSettingsUI(){
+  document.getElementById('sw-reminder_enabled').classList.toggle('on', !!notifSettings.reminder_enabled);
+  document.getElementById('sw-overdue_enabled').classList.toggle('on', !!notifSettings.overdue_enabled);
+  document.getElementById('sw-digest_enabled').classList.toggle('on', !!notifSettings.digest_enabled);
+  document.getElementById('sw-assign_enabled').classList.toggle('on', !!notifSettings.assign_enabled);
+  document.getElementById('offsetMinutes').value = notifSettings.reminder_offset_minutes ?? 30;
+  document.getElementById('digestHour').value = notifSettings.digest_hour_local ?? 8;
+}
+
+function fmtDue(iso){
+  const d = new Date(iso);
+  return d.toLocaleDateString('th-TH',{day:'2-digit',month:'short'}) + ' ' + d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+}
+function fmtTs(iso){
+  return new Date(iso).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function isOverdue(t){ return !t.done && new Date(t.due) < new Date(); }
+
+function render(){
+  renderStats();
+  renderFilters();
+  renderList();
+  renderLog();
+  const tgStatus = document.getElementById('tgStatus');
+  const tgStatusText = document.getElementById('tgStatusText');
+  tgStatus.className = 'tg-status ' + (telegramConnected ? 'connected' : 'disconnected');
+  tgStatusText.textContent = telegramConnected ? 'Telegram เชื่อมต่อแล้ว' : 'Telegram ออฟไลน์';
+  document.getElementById('linkBtn').style.display = telegramConnected ? 'none' : 'block';
+  document.getElementById('linkBox').style.display = telegramConnected ? 'none' : document.getElementById('linkBox').style.display;
+}
+
+function renderStats(){
+  const total = tasks.length;
+  const active = tasks.filter(t=>!t.done).length;
+  const overdue = tasks.filter(isOverdue).length;
+  const doneToday = tasks.filter(t=>t.done).length;
+  document.getElementById('hudStats').innerHTML = `
+    <div class="hud-stat"><div class="val">${total}</div><div class="lbl">ทั้งหมด</div></div>
+    <div class="hud-stat active"><div class="val">${active}</div><div class="lbl">คงค้าง</div></div>
+    <div class="hud-stat overdue"><div class="val">${overdue}</div><div class="lbl">เกินกำหนด</div></div>
+    <div class="hud-stat done"><div class="val">${doneToday}</div><div class="lbl">เสร็จแล้ว</div></div>
+  `;
+}
+
+function renderFilters(){
+  const categories = ['all', ...new Set(tasks.map(t=>t.category))];
+  const priorities = ['all','critical','high','medium','low'];
+  const statuses = ['all','open','done'];
+  const statusLabel = { all:'ทั้งหมด', open:'ค้างอยู่', done:'เสร็จแล้ว' };
+
+  document.getElementById('categoryFilters').innerHTML = categories.map(c=>
+    `<div class="chip ${activeFilters.category===c?'active':''}" onclick="setFilter('category','${c}')">${c==='all'?'ทั้งหมด':c}</div>`
+  ).join('');
+  document.getElementById('priorityFilters').innerHTML = priorities.map(p=>
+    `<div class="chip ${activeFilters.priority===p?'active':''}" onclick="setFilter('priority','${p}')">${p==='all'?'ทั้งหมด':priorityLabel(p)}</div>`
+  ).join('');
+  document.getElementById('statusFilters').innerHTML = statuses.map(s=>
+    `<div class="chip ${activeFilters.status===s?'active':''}" onclick="setFilter('status','${s}')">${statusLabel[s]}</div>`
+  ).join('');
+}
+
+function setFilter(type,val){ activeFilters[type]=val; render(); }
+
+function renderList(){
+  let filtered = tasks.filter(t=>{
+    if(activeFilters.category!=='all' && t.category!==activeFilters.category) return false;
+    if(activeFilters.priority!=='all' && t.priority!==activeFilters.priority) return false;
+    if(activeFilters.status==='open' && t.done) return false;
+    if(activeFilters.status==='done' && !t.done) return false;
+    return true;
+  }).sort((a,b)=> new Date(a.due) - new Date(b.due));
+
+  document.getElementById('listCount').textContent = filtered.length + ' รายการ';
+
+  if(filtered.length===0){
+    document.getElementById('taskList').innerHTML = `<div class="empty-state">ไม่พบภารกิจที่ตรงกับตัวกรองนี้</div>`;
+    return;
+  }
+
+  document.getElementById('taskList').innerHTML = filtered.map(t=>{
+    const overdue = isOverdue(t);
+    return `
+    <div class="task-row ${t.done?'done':''} ${overdue?'overdue':''}">
+      <div class="checkbox ${t.done?'checked':''}" onclick="toggleDone('${t.id}')">${t.done?'✓':''}</div>
+      <div class="task-main">
+        <div class="task-title ${t.done?'done':''}">${escapeHtml(t.title)}</div>
+        <div class="task-meta">
+          <span class="tag cat">${escapeHtml(t.category)}</span>
+          <span class="tag p-${t.priority}">${priorityLabel(t.priority)}</span>
+          <span class="due ${overdue?'overdue':''}">${overdue?'เกินกำหนด · ':''}${fmtDue(t.due)}</span>
+        </div>
+      </div>
+      <div class="task-actions">
+        <button class="btn-ghost" onclick="editTask('${t.id}')">แก้ไข</button>
+        <button class="btn-ghost" onclick="deleteTask('${t.id}')">ลบ</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(s){
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+async function toggleDone(id){
+  const t = tasks.find(t=>t.id===id);
+  if(!t) return;
+  await api(`/tasks/${id}`, { method:'PUT', body: JSON.stringify({ done: !t.done }) });
+  await loadAll();
+}
+
+async function deleteTask(id){
+  await api(`/tasks/${id}`, { method:'DELETE' });
+  await loadAll();
+}
+
+function openModal(){
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'ภารกิจใหม่';
+  document.getElementById('fTitle').value = '';
+  document.getElementById('fCategory').value = 'งาน';
+  document.getElementById('fPriority').value = 'high';
+  const d = new Date();
+  document.getElementById('fDate').value = d.toISOString().slice(0,10);
+  document.getElementById('fTime').value = '18:00';
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+
+function editTask(id){
+  const t = tasks.find(t=>t.id===id);
+  if(!t) return;
+  editingId = id;
+  document.getElementById('modalTitle').textContent = 'แก้ไขภารกิจ';
+  document.getElementById('fTitle').value = t.title;
+  document.getElementById('fCategory').value = t.category;
+  document.getElementById('fPriority').value = t.priority;
+  const d = new Date(t.due);
+  document.getElementById('fDate').value = d.toISOString().slice(0,10);
+  document.getElementById('fTime').value = d.toTimeString().slice(0,5);
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+
+function closeModal(){ document.getElementById('modalBackdrop').classList.remove('open'); }
+
+async function saveTask(){
+  const title = document.getElementById('fTitle').value.trim();
+  if(!title) return;
+  const category = document.getElementById('fCategory').value;
+  const priority = document.getElementById('fPriority').value;
+  const date = document.getElementById('fDate').value;
+  const time = document.getElementById('fTime').value || '00:00';
+  const due = new Date(date + 'T' + time).toISOString();
+
+  if(editingId){
+    await api(`/tasks/${editingId}`, { method:'PUT', body: JSON.stringify({ title, category, priority, due }) });
+  } else {
+    await api('/tasks', { method:'POST', body: JSON.stringify({ title, category, priority, due }) });
+  }
+  closeModal();
+  await loadAll();
+}
+
+async function toggleSwitch(key){
+  const current = !!notifSettings[key];
+  await updateSettings({ [key]: !current });
+}
+
+async function updateSettings(partial){
+  const body = partial || {
+    reminder_offset_minutes: parseInt(document.getElementById('offsetMinutes').value || '30', 10),
+    digest_hour_local: parseInt(document.getElementById('digestHour').value || '8', 10),
+  };
+  try{
+    notifSettings = await api('/settings', { method:'PUT', body: JSON.stringify(body) });
+    syncSettingsUI();
+  }catch(e){ console.error(e); }
+}
+
+async function requestLink(){
+  const box = document.getElementById('linkBox');
+  try{
+    const { linkUrl } = await api('/telegram/link', { method:'POST' });
+    box.style.display = 'block';
+    box.innerHTML = `กดลิงก์นี้เพื่อเชื่อมต่อ: <a href="${linkUrl}" target="_blank" rel="noopener">${linkUrl}</a><br><span style="color:var(--outline);">ลิงก์นี้ใช้ได้ครั้งเดียวและหมดอายุใน 10 นาที</span>`;
+  }catch(e){
+    box.style.display = 'block';
+    box.textContent = e.message;
+  }
+}
+
+async function disconnectTelegram(){
+  await api('/telegram/disconnect', { method:'POST' });
+  await loadAll();
+}
+
+async function sendTest(){
+  try{
+    await api('/telegram/test', { method:'POST' });
+  }catch(e){
+    alert(e.message);
+  }
+  await loadAll();
+}
+
+async function clearLog(){
+  await api('/telegram/log', { method:'DELETE' });
+  await loadAll();
+}
+
+function renderLog(){
+  const el = document.getElementById('log');
+  if(!logEntries || logEntries.length===0){
+    el.innerHTML = `<div class="empty-state" style="padding:16px 0;">ยังไม่มีการส่งข้อความ</div>`;
+    return;
+  }
+  el.innerHTML = logEntries.map(l=>`
+    <div class="log-entry">
+      <span class="ts">${fmtTs(l.sentAt)}</span>
+      <span class="log-tag ${l.type}">${l.type}</span>
+      <span class="log-msg">${escapeHtml(l.message)}</span>
+    </div>
+  `).join('');
+}
+
+function triggerNoiseFlash(){
+  if(prefersReducedMotion()) return;
+  const flash = document.getElementById('noiseFlash');
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+}
+
+function startAmbientGlitch(){
+  if(prefersReducedMotion()) return;
+  setInterval(()=>{
+    const targets = document.querySelectorAll('.panel, .hud');
+    if(targets.length === 0) return;
+    const el = targets[Math.floor(Math.random()*targets.length)];
+    el.classList.add('glitch-burst');
+    setTimeout(()=>el.classList.remove('glitch-burst'), 300);
+  }, 7000 + Math.random()*4000);
+}
+
+function cleanupBootOverlay(){
+  const boot = document.getElementById('bootOverlay');
+  if(!boot) return;
+  if(prefersReducedMotion()){ boot.remove(); return; }
+  setTimeout(()=>boot.remove(), 1900);
+}
+
+// Poll the server periodically so reminders/overdue/digest sent by the
+// backend scheduler show up here without a manual refresh.
+let lastLogCount = 0;
+setInterval(async ()=>{
+  try{
+    const [statusData, logData] = await Promise.all([
+      api('/telegram/status'),
+      api('/telegram/log?limit=40'),
+    ]);
+    telegramConnected = statusData.connected;
+    if(logData.length !== logEntries.length){
+      triggerNoiseFlash();
+    }
+    logEntries = logData;
+    render();
+  }catch(e){ /* silent — network hiccup, will retry next tick */ }
+}, 15000);
+
+loadAll();
+cleanupBootOverlay();
+startAmbientGlitch();
+</script>
+</body>
+</html>
