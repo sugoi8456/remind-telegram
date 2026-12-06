@@ -2,6 +2,8 @@
 
 ระบบควบคุมวาล์วโซลินอยด์ด้วยค่าความขุ่นของน้ำ (NTU) บนบอร์ด **ESP32-WROOM-32** พร้อมแจ้งเตือนผู้ดูแลผ่าน **LINE Official Account** และ **เว็บแอปแดชบอร์ดธีม Glassmorphism** ที่เก็บสถิติรายวัน / เดือน / ปี
 
+![ตัวอย่างแดชบอร์ด (ข้อมูลจำลอง)](dashboard-preview.png)
+
 ```
 turbidity-iot/
 ├── firmware/turbidity_valve/   ← โค้ด Arduino สำหรับ ESP32
