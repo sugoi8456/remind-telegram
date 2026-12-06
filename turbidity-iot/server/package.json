@@ -1,0 +1,21 @@
+{
+  "name": "turbidity-iot-server",
+  "version": "1.0.0",
+  "description": "IoT server + LINE OA alerts + glassmorphism dashboard for ESP32 turbidity blowdown controller",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "simulate": "node tools/simulate.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "chart.js": "^4.4.4",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

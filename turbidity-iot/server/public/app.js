@@ -1,0 +1,446 @@
+/* AquaGuard dashboard — glassmorphism UI สำหรับระบบตรวจวัดความขุ่นน้ำ */
+const $ = (id) => document.getElementById(id);
+const TH_MONTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const C = {
+  s1: '#338ced', s2: '#e76624', text: '#eef4fb', text2: '#9fb3c8',
+  grid: 'rgba(255,255,255,0.07)', axis: 'rgba(255,255,255,0.18)', open: 'rgba(251,179,21,0.16)', warning: '#fbb315',
+};
+
+let status = null;
+let liveMinutes = 60;
+let selYear = new Date().getFullYear();
+const charts = {};
+
+// ---------------------------------------------------------------- helpers
+const pad = (n) => String(n).padStart(2, '0');
+const fmtTime = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fmtDateTime = (ts) => { const d = new Date(ts); return `${d.getDate()} ${TH_MONTH[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fmtNum = (v, d = 0) => (v == null ? '–' : Number(v).toLocaleString('th-TH', { maximumFractionDigits: d, minimumFractionDigits: d }));
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h) return `${h} ชม. ${m} นาที`;
+  if (m) return `${m} นาที ${s} วิ`;
+  return `${s} วิ`;
+}
+function ago(ts) {
+  const s = Math.round((Date.now() - ts) / 1000);
+  if (s < 60) return `${s} วินาทีที่แล้ว`;
+  if (s < 3600) return `${Math.floor(s / 60)} นาทีที่แล้ว`;
+  return fmtDateTime(ts);
+}
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else e.setAttribute(k, v);
+  }
+  for (const c of children) e.append(c instanceof Node ? c : document.createTextNode(c ?? ''));
+  return e;
+}
+function toast(msg) {
+  const t = $('tooltip');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2800);
+}
+
+// ---------------------------------------------------------------- API
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  const pw = sessionStorage.getItem('adminPw');
+  if (pw) headers['X-Admin-Password'] = pw;
+  const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401 && opts.admin) {
+    sessionStorage.removeItem('adminPw');
+    throw new Error('AUTH');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+// ขอรหัสผู้ดูแลเมื่อต้องแก้ไข แล้วจำไว้ใน session
+async function adminCall(path, opts) {
+  for (let i = 0; i < 2; i++) {
+    try { return await api(path, { ...opts, admin: true }); }
+    catch (err) {
+      if (err.message !== 'AUTH') throw err;
+      const pw = prompt('กรุณาใส่รหัสผู้ดูแลระบบ');
+      if (!pw) throw new Error('ยกเลิก');
+      sessionStorage.setItem('adminPw', pw);
+    }
+  }
+  throw new Error('รหัสผู้ดูแลไม่ถูกต้อง');
+}
+
+// ---------------------------------------------------------------- Chart.js setup
+const thresholdPlugin = {
+  id: 'threshold',
+  afterDatasetsDraw(chart, _a, opts) {
+    if (opts.value == null) return;
+    const { ctx, chartArea: a, scales: { y } } = chart;
+    const py = y.getPixelForValue(opts.value);
+    if (py < a.top || py > a.bottom) return;
+    ctx.save();
+    ctx.strokeStyle = C.text2; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle = C.text2; ctx.font = '12px "Noto Sans Thai", system-ui';
+    ctx.textAlign = 'right'; ctx.fillText(`มาตรฐาน ${opts.value} NTU`, a.right - 4, py - 6);
+    ctx.restore();
+  },
+};
+const valveBandPlugin = {
+  id: 'valveBands',
+  beforeDatasetsDraw(chart, _a, opts) {
+    const bands = opts.bands || [];
+    if (!bands.length) return;
+    const { ctx, chartArea: a, scales: { x } } = chart;
+    ctx.save(); ctx.fillStyle = C.open;
+    for (const [s, e] of bands) {
+      const x1 = Math.max(a.left, x.getPixelForValue(s)), x2 = Math.min(a.right, x.getPixelForValue(e));
+      if (x2 > x1) ctx.fillRect(x1, a.top, x2 - x1, a.bottom - a.top);
+    }
+    ctx.restore();
+  },
+};
+const crosshairPlugin = {
+  id: 'crosshair',
+  afterDraw(chart) {
+    const act = chart.tooltip?.getActiveElements?.() || [];
+    if (!act.length || chart.config.type !== 'line') return;
+    const { ctx, chartArea: a } = chart;
+    const x = act[0].element.x;
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke(); ctx.restore();
+  },
+};
+
+function baseOptions(extra = {}) {
+  return {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(10,22,40,0.92)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1,
+        titleColor: C.text, bodyColor: C.text, padding: 10, cornerRadius: 10, boxWidth: 14, boxHeight: 2, usePointStyle: false,
+      },
+      ...extra.plugins,
+    },
+    scales: {
+      x: { grid: { display: false }, border: { color: C.axis }, ticks: { color: C.text2, maxRotation: 0, autoSkipPadding: 14 }, ...extra.x },
+      y: { beginAtZero: true, grid: { color: C.grid }, border: { display: false }, ticks: { color: C.text2, precision: 0 }, ...extra.y },
+    },
+  };
+}
+
+function initCharts() {
+  Chart.defaults.font.family = '"Noto Sans Thai", system-ui, sans-serif';
+  Chart.defaults.color = C.text2;
+  Chart.register(thresholdPlugin, valveBandPlugin, crosshairPlugin);
+
+  charts.live = new Chart($('chartLive'), {
+    type: 'line',
+    data: { datasets: [{ label: 'ความขุ่น', data: [], borderColor: C.s1, borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.25,
+      fill: true, backgroundColor: (ctx) => {
+        const { chart } = ctx; const a = chart.chartArea; if (!a) return 'transparent';
+        const g = chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+        g.addColorStop(0, 'rgba(51,140,237,0.28)'); g.addColorStop(1, 'rgba(51,140,237,0)'); return g;
+      } }] },
+    options: baseOptions({
+      x: { type: 'linear', ticks: { color: C.text2, maxRotation: 0, callback: (v) => fmtTime(v), autoSkipPadding: 24 } },
+      y: { ticks: { color: C.text2 }, title: { display: true, text: 'NTU', color: C.text2 } },
+      plugins: {
+        tooltip: {
+          backgroundColor: 'rgba(10,22,40,0.92)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1, padding: 10, cornerRadius: 10,
+          callbacks: {
+            title: (it) => fmtDateTime(it[0].parsed.x),
+            label: (it) => ` ${fmtNum(it.parsed.y, 1)} NTU${it.raw.valve ? ' · วาล์วเปิด' : ''}`,
+          },
+        },
+      },
+    }),
+  });
+
+  const barDs = (label) => ({ label, data: [], backgroundColor: C.s1, hoverBackgroundColor: '#5aa5f2', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.9 });
+
+  charts.daily = new Chart($('chartDaily'), {
+    type: 'bar', data: { labels: [], datasets: [barDs('โบลว์น้ำออก')] },
+    options: baseOptions({
+      y: { title: { display: true, text: 'ครั้ง', color: C.text2 } },
+      plugins: { tooltip: { callbacks: {
+        title: (it) => it[0].label,
+        label: (it) => { const r = it.raw; return ` ${it.parsed.y} ครั้ง`; },
+        afterLabel: (it) => { const r = charts.daily.$rows?.[it.dataIndex]; return r ? `เปิดรวม ${fmtNum(r.open_min, 1)} นาที · เฉลี่ย ${fmtNum(r.avg_ntu, 1)} NTU` : ''; },
+      } } },
+    }),
+  });
+
+  charts.monthly = new Chart($('chartMonthly'), {
+    type: 'bar', data: { labels: TH_MONTH, datasets: [barDs('โบลว์น้ำออก')] },
+    options: baseOptions({
+      y: { title: { display: true, text: 'ครั้ง', color: C.text2 } },
+      plugins: { tooltip: { callbacks: {
+        label: (it) => ` ${fmtNum(it.parsed.y)} ครั้ง`,
+        afterLabel: (it) => { const r = charts.monthly.$rows?.[it.dataIndex]; return r ? `เปิดรวม ${fmtNum(r.open_min, 1)} นาที` : ''; },
+      } } },
+    }),
+  });
+
+  charts.turb = new Chart($('chartTurb'), {
+    type: 'line',
+    data: { labels: TH_MONTH, datasets: [
+      { label: 'เฉลี่ย', data: [], borderColor: C.s1, backgroundColor: C.s1, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#0c1c33', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
+      { label: 'สูงสุด', data: [], borderColor: C.s2, backgroundColor: C.s2, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#0c1c33', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
+    ] },
+    options: baseOptions({
+      y: { title: { display: true, text: 'NTU', color: C.text2 } },
+      plugins: { tooltip: { callbacks: { label: (it) => ` ${it.dataset.label}: ${fmtNum(it.parsed.y, 1)} NTU` } } },
+    }),
+  });
+}
+
+// ---------------------------------------------------------------- render: status
+function renderStatus(s) {
+  status = s;
+  const d = s.device, cfg = s.config;
+  const pill = $('onlinePill');
+  pill.className = `pill ${d.last_seen ? (s.online ? 'pill-online' : 'pill-offline') : 'pill-muted'}`;
+  pill.querySelector('span').textContent = !d.last_seen ? 'ยังไม่มีข้อมูลจากอุปกรณ์' : s.online ? 'ออนไลน์' : 'ออฟไลน์';
+  $('lastSeen').textContent = d.last_seen ? `อัปเดต ${ago(d.last_seen)}` : '';
+
+  // Gauge
+  const thr = cfg.threshold_ntu;
+  const max = Math.max(thr * 2, d.ntu || 0) || 200;
+  const ntu = d.ntu ?? 0;
+  $('ntuValue').textContent = d.ntu == null ? '--' : fmtNum(ntu, 1);
+  $('thrLabel').textContent = fmtNum(thr, 1);
+  $('gaugeMax').textContent = fmtNum(max);
+  const pct = Math.min(100, (ntu / max) * 100);
+  const fill = $('gaugeFill');
+  fill.setAttribute('stroke-dasharray', `${pct} 100`);
+  fill.classList.toggle('over', ntu > thr);
+  // marker ที่ค่ามาตรฐาน
+  const ang = Math.PI * (1 - thr / max);
+  const cx = 100 + 80 * Math.cos(ang), cy = 105 - 80 * Math.sin(ang);
+  const ix = 100 + 66 * Math.cos(ang), iy = 105 - 66 * Math.sin(ang);
+  const ox = 100 + 94 * Math.cos(ang), oy = 105 - 94 * Math.sin(ang);
+  Object.entries({ x1: ix, y1: iy, x2: ox, y2: oy }).forEach(([k, v]) => $('gaugeMark').setAttribute(k, v.toFixed(1)));
+  void cx; void cy;
+
+  const st = $('ntuState');
+  if (d.sensor_fault) { st.textContent = '⚠ เซ็นเซอร์ผิดปกติ'; st.className = 'tag critical'; }
+  else if (d.ntu == null) { st.textContent = '—'; st.className = 'tag'; }
+  else if (ntu > thr) { st.textContent = '▲ ขุ่นเกินมาตรฐาน'; st.className = 'tag warning'; }
+  else { st.textContent = '✓ อยู่ในเกณฑ์มาตรฐาน'; st.className = 'tag good'; }
+
+  // timers
+  const above = Math.min(d.above_for_s || 0, cfg.open_delay_s), normal = Math.min(d.normal_for_s || 0, cfg.close_delay_s);
+  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : `${above}/${cfg.open_delay_s} วิ`;
+  $('aboveBar').style.width = `${d.valve ? 100 : (above / cfg.open_delay_s) * 100}%`;
+  $('normalTxt').textContent = d.valve ? `${normal}/${cfg.close_delay_s} วิ` : 'ปิดอยู่';
+  $('normalBar').style.width = `${d.valve ? (normal / cfg.close_delay_s) * 100 : 0}%`;
+
+  // Valve
+  $('valveBox').dataset.open = d.valve ? '1' : '0';
+  $('valveState').textContent = d.valve ? 'เปิด · กำลังโบลว์น้ำออก' : 'ปิด';
+  if (d.valve && s.open_blowdown) {
+    $('valveSub').textContent = `เปิดมาแล้ว ${fmtDur((Date.now() - s.open_blowdown.start_ts) / 1000)} · สูงสุด ${fmtNum(s.open_blowdown.peak_ntu, 1)} NTU`;
+  } else {
+    $('valveSub').textContent = d.max_open_lock ? 'ถูกตัดเพราะเปิดนานเกินกำหนด — รอค่ากลับปกติ' : 'รอค่าความขุ่นเกินมาตรฐาน';
+  }
+  const modeLabel = { auto: 'อัตโนมัติ', open: 'บังคับเปิด', close: 'บังคับปิด' }[cfg.mode];
+  $('modeTag').textContent = modeLabel;
+  $('modeTag').className = `tag ${cfg.mode === 'auto' ? 'good' : 'warning'}`;
+  document.querySelectorAll('.mode-switch button').forEach((b) => b.classList.toggle('active', b.dataset.mode === cfg.mode));
+
+  // KPI
+  const c = s.counts;
+  $('kToday').textContent = fmtNum(c.today.count); $('kTodayT').textContent = `เปิดรวม ${fmtDur(c.today.open_s)}`;
+  $('kMonth').textContent = fmtNum(c.month.count); $('kMonthT').textContent = `เปิดรวม ${fmtDur(c.month.open_s)}`;
+  $('kYear').textContent = fmtNum(c.year.count); $('kYearT').textContent = `เปิดรวม ${fmtDur(c.year.open_s)}`;
+  $('kTotal').textContent = fmtNum(c.total);
+
+  // Info
+  $('iDev').textContent = d.device_id || '-';
+  $('iVolt').textContent = d.voltage ? `${fmtNum(d.voltage, 3)} V (น้ำสะอาด ${fmtNum(cfg.clean_voltage, 2)} V)` : '-';
+  $('iRssi').textContent = d.rssi != null ? `${d.rssi} dBm ${d.rssi > -60 ? '(ดีมาก)' : d.rssi > -75 ? '(ปานกลาง)' : '(อ่อน)'}` : '-';
+  $('iUp').textContent = d.uptime_s != null ? fmtDur(d.uptime_s) : '-';
+  $('iDelay').textContent = `ขุ่น ${cfg.open_delay_s} วิ → เปิด / ปกติ ${cfg.close_delay_s} วิ → ปิด`;
+  $('iMax').textContent = cfg.max_open_s ? fmtDur(cfg.max_open_s) : 'ปิดใช้งาน';
+  $('iLine').textContent = s.line.enabled ? `เชื่อมต่อแล้ว · ผู้รับ ${s.line.recipients} ราย` : 'ยังไม่ได้ตั้งค่า';
+  $('iSum').textContent = cfg.daily_summary_hour >= 0 ? `ทุกวัน ${pad(cfg.daily_summary_hour)}:00 น.` : 'ปิด';
+  $('cleanV').textContent = d.voltage ? fmtNum(d.voltage, 3) : '-';
+
+  // Banner
+  const b = $('alertBanner');
+  let msg = null, cls = '';
+  if (d.last_seen && !s.online) msg = `📴 อุปกรณ์ขาดการเชื่อมต่อตั้งแต่ ${fmtDateTime(d.last_seen)} — บอร์ดยังควบคุมวาล์วเองได้`;
+  else if (d.sensor_fault) msg = '⚠️ เซ็นเซอร์ความขุ่นผิดปกติ ระบบปิดวาล์วไว้ก่อน กรุณาตรวจสอบสายสัญญาณ';
+  else if (d.max_open_lock) { msg = '⛔ วาล์วเปิดนานเกินกำหนด ระบบตัดการทำงานชั่วคราว'; }
+  else if (cfg.mode !== 'auto') { msg = `🛠️ ระบบอยู่ในโหมด "${modeLabel}" — การควบคุมอัตโนมัติถูกพักไว้`; cls = 'warning'; }
+  b.hidden = !msg; b.className = `banner glass ${cls}`; if (msg) b.textContent = msg;
+
+  if (charts.live) {
+    charts.live.options.plugins.threshold = { value: thr };
+    charts.turb.options.plugins.threshold = { value: thr };
+  }
+}
+
+// ---------------------------------------------------------------- render: charts & tables
+function renderLive(rows) {
+  const data = rows.map((r) => ({ x: r.ts, y: r.ntu, valve: r.valve }));
+  const bands = []; let start = null;
+  rows.forEach((r, i) => {
+    if (r.valve && start == null) start = r.ts;
+    if ((!r.valve || i === rows.length - 1) && start != null) { bands.push([start, r.ts]); start = null; }
+  });
+  const ch = charts.live;
+  ch.data.datasets[0].data = data;
+  ch.options.scales.x.min = Date.now() - liveMinutes * 60000;
+  ch.options.scales.x.max = Date.now();
+  ch.options.plugins.valveBands = { bands };
+  ch.update('none');
+}
+
+function renderDaily(rows) {
+  charts.daily.$rows = rows;
+  charts.daily.data.labels = rows.map((r) => { const [, m, d] = r.day.split('-'); return `${+d} ${TH_MONTH[+m - 1]}`; });
+  charts.daily.data.datasets[0].data = rows.map((r) => r.blowdowns);
+  charts.daily.update();
+}
+
+function renderMonthly(rows) {
+  charts.monthly.$rows = rows;
+  charts.monthly.data.datasets[0].data = rows.map((r) => r.blowdowns);
+  charts.monthly.update();
+  charts.turb.data.datasets[0].data = rows.map((r) => r.avg_ntu);
+  charts.turb.data.datasets[1].data = rows.map((r) => r.max_ntu);
+  charts.turb.update();
+  $('yearLbl').textContent = `ปี ${selYear + 543}`;
+
+  const now = new Date(); const curKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const tb = $('tblMonthly'); tb.replaceChildren();
+  rows.forEach((r, i) => {
+    const tr = el('tr', r.month === curKey ? { class: 'current' } : {},
+      el('td', {}, `${TH_MONTH[i]} ${(selYear + 543) % 100}`),
+      el('td', { class: 'num' }, fmtNum(r.blowdowns)),
+      el('td', { class: 'num' }, fmtNum(r.open_min, 1)),
+      el('td', { class: 'num' }, fmtNum(r.turbid_hours, 1)),
+      el('td', { class: 'num' }, r.avg_ntu == null ? '–' : `${fmtNum(r.avg_ntu, 1)} / ${fmtNum(r.max_ntu, 0)}`));
+    tb.append(tr);
+  });
+  const sum = rows.reduce((a, r) => a + r.blowdowns, 0);
+  tb.append(el('tr', {}, el('td', {}, 'รวมทั้งปี'), el('td', { class: 'num' }, fmtNum(sum)),
+    el('td', { class: 'num' }, fmtNum(rows.reduce((a, r) => a + r.open_min, 0), 1)),
+    el('td', { class: 'num' }, fmtNum(rows.reduce((a, r) => a + r.turbid_hours, 0), 1)), el('td', { class: 'num' }, '')));
+}
+
+function renderYearly(rows) {
+  const tb = $('tblYearly'); tb.replaceChildren();
+  const sel = $('yearSel'); const prev = sel.value;
+  sel.replaceChildren(...rows.map((r) => el('option', { value: r.year }, `พ.ศ. ${+r.year + 543}`)));
+  sel.value = prev || String(selYear);
+  for (const r of rows) {
+    tb.append(el('tr', {}, el('td', {}, `${+r.year + 543}`), el('td', { class: 'num' }, fmtNum(r.blowdowns)),
+      el('td', { class: 'num' }, fmtNum(r.open_hours, 1)), el('td', { class: 'num' }, fmtNum(r.turbid_hours, 1)),
+      el('td', { class: 'num' }, fmtNum(r.avg_ntu, 1))));
+  }
+}
+
+const EV_ICON = { valve_open: '🚰', valve_close: '✅', offline: '📴', online: '📶', sensor_fault: '⚠️', sensor_ok: '✅', max_open: '⛔', daily_summary: '📊', mode: '🛠️', reboot: '🔄' };
+function renderEvents(rows) {
+  const ul = $('eventList'); ul.replaceChildren();
+  if (!rows.length) { ul.append(el('li', {}, el('span', { class: 'ev-icon' }, 'ℹ️'), el('span', { class: 'ev-msg muted' }, 'ยังไม่มีเหตุการณ์'), el('span'))); return; }
+  for (const r of rows) {
+    const time = el('span', { class: 'ev-time' }, fmtDateTime(r.ts));
+    if (r.line_sent) time.append(el('span', { class: 'ev-line' }, `LINE ✓ ${r.line_sent}`));
+    ul.append(el('li', { class: `ev-${r.level}` }, el('span', { class: 'ev-icon' }, EV_ICON[r.type] || '•'), el('span', { class: 'ev-msg' }, r.message), time));
+  }
+}
+
+// ---------------------------------------------------------------- loops
+async function loadStatus() { try { renderStatus(await api('/api/status')); } catch (e) { console.warn(e); } }
+async function loadLive() { try { renderLive(await api(`/api/readings?minutes=${liveMinutes}`)); } catch (e) { console.warn(e); } }
+async function loadEvents() { try { renderEvents(await api('/api/events?limit=40')); } catch (e) { console.warn(e); } }
+async function loadStats() {
+  try {
+    const [daily, monthly, yearly] = await Promise.all([
+      api('/api/stats/daily?days=30'), api(`/api/stats/monthly?year=${selYear}`), api('/api/stats/yearly'),
+    ]);
+    renderDaily(daily); renderMonthly(monthly); renderYearly(yearly);
+  } catch (e) { console.warn(e); }
+}
+
+// ---------------------------------------------------------------- settings dialog
+async function openSettings() {
+  if (!status) return;
+  const f = $('formSettings'); const cfg = status.config;
+  for (const k of ['threshold_ntu', 'open_delay_s', 'close_delay_s', 'max_open_s', 'daily_summary_hour']) f.elements[k].value = cfg[k];
+  for (const k of ['alert_on_open', 'alert_on_close', 'alert_offline']) f.elements[k].checked = !!cfg[k];
+  $('formMsg').textContent = '';
+  $('dlgSettings').showModal();
+  loadRecipients();
+}
+
+async function loadRecipients() {
+  const box = $('recipList'); box.replaceChildren();
+  try {
+    const rows = await adminCall('/api/line/recipients');
+    if (!rows.length) box.append(el('p', { class: 'muted small' }, `ยังไม่มีผู้รับ — เพิ่มเพื่อน LINE OA แล้วพิมพ์ "สมัคร <รหัส>"`));
+    for (const r of rows) {
+      const del = el('button', { type: 'button' }, 'ลบ');
+      del.onclick = async () => { await adminCall(`/api/line/recipients/${encodeURIComponent(r.id)}`, { method: 'DELETE' }); loadRecipients(); };
+      box.append(el('div', { class: 'recip' }, el('span', {}, `${r.type === 'group' ? '👥' : '👤'} ${r.name || r.id.slice(0, 10) + '…'}${r.active ? '' : ' (ยกเลิกแล้ว)'}`), del));
+    }
+  } catch (e) { box.append(el('p', { class: 'muted small' }, e.message)); }
+}
+
+async function saveSettings(ev) {
+  ev.preventDefault();
+  if (ev.submitter?.value === 'cancel') { $('dlgSettings').close(); return; }
+  const f = $('formSettings');
+  const body = {};
+  for (const k of ['threshold_ntu', 'open_delay_s', 'close_delay_s', 'max_open_s', 'daily_summary_hour']) body[k] = Number(f.elements[k].value);
+  for (const k of ['alert_on_open', 'alert_on_close', 'alert_offline']) body[k] = f.elements[k].checked;
+  try {
+    await adminCall('/api/config', { method: 'PUT', body: JSON.stringify(body) });
+    $('dlgSettings').close(); toast('บันทึกแล้ว — บอร์ดจะรับค่าใหม่ในรอบถัดไป'); loadStatus();
+  } catch (e) { const m = $('formMsg'); m.textContent = e.message; m.className = 'small err'; }
+}
+
+async function setMode(mode) {
+  if (!status || status.config.mode === mode) return;
+  const label = { auto: 'อัตโนมัติ', open: 'บังคับเปิดวาล์ว', close: 'บังคับปิดวาล์ว' }[mode];
+  if (mode !== 'auto' && !confirm(`ยืนยันเปลี่ยนเป็นโหมด "${label}"?`)) return;
+  try { await adminCall('/api/config', { method: 'PUT', body: JSON.stringify({ mode }) }); toast(`เปลี่ยนเป็น ${label}`); loadStatus(); }
+  catch (e) { toast(e.message); }
+}
+
+// ---------------------------------------------------------------- boot
+function boot() {
+  initCharts();
+  $('btnSettings').onclick = openSettings;
+  $('formSettings').addEventListener('submit', saveSettings);
+  document.querySelectorAll('.mode-switch button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+  $('rangeSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    liveMinutes = +b.dataset.min;
+    document.querySelectorAll('#rangeSeg button').forEach((x) => x.classList.toggle('active', x === b));
+    loadLive();
+  });
+  $('yearSel').onchange = (e) => { selYear = +e.target.value; loadStats(); };
+  $('btnTestLine').onclick = async () => {
+    try { const r = await adminCall('/api/line/test', { method: 'POST' }); toast(`ส่งแล้ว ${r.sent} ราย`); } catch (e) { toast(e.message); }
+  };
+  $('btnCalib').onclick = async () => {
+    if (!confirm('เซ็นเซอร์อยู่ในน้ำสะอาดและค่านิ่งแล้วใช่ไหม?')) return;
+    try { const r = await adminCall('/api/calibrate', { method: 'POST' }); toast(`ตั้งค่าน้ำสะอาด = ${r.clean_voltage} V`); loadStatus(); } catch (e) { toast(e.message); }
+  };
+
+  loadStatus().then(loadLive); loadStats(); loadEvents();
+  setInterval(loadStatus, 3000);
+  setInterval(loadLive, 10000);
+  setInterval(loadEvents, 10000);
+  setInterval(loadStats, 60000);
+}
+document.addEventListener('DOMContentLoaded', boot);
