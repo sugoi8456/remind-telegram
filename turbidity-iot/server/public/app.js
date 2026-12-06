@@ -2,8 +2,8 @@
 const $ = (id) => document.getElementById(id);
 const TH_MONTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const C = {
-  s1: '#ffffff', s2: '#ffc24b', text: '#ffffff', text2: 'rgba(255,255,255,0.78)',
-  grid: 'rgba(255,255,255,0.14)', axis: 'rgba(255,255,255,0.35)', open: 'rgba(251,179,21,0.16)', warning: '#fbb315',
+  s1: '#00a888', s2: '#e76624', text: '#eaf0fb', text2: '#98a8c8',
+  grid: 'rgba(255,255,255,0.07)', axis: 'rgba(255,255,255,0.18)', open: 'rgba(251,179,21,0.16)', warning: '#fbb315',
 };
 
 let status = null;
@@ -121,7 +121,7 @@ function baseOptions(extra = {}) {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(36,24,96,0.94)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1,
+        backgroundColor: 'rgba(24,34,58,0.96)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1,
         titleColor: C.text, bodyColor: C.text, padding: 10, cornerRadius: 10, boxWidth: 14, boxHeight: 2, usePointStyle: false,
       },
       ...extra.plugins,
@@ -144,14 +144,14 @@ function initCharts() {
       fill: true, backgroundColor: (ctx) => {
         const { chart } = ctx; const a = chart.chartArea; if (!a) return 'transparent';
         const g = chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
-        g.addColorStop(0, 'rgba(255,255,255,0.30)'); g.addColorStop(1, 'rgba(255,255,255,0)'); return g;
+        g.addColorStop(0, 'rgba(0,168,136,0.30)'); g.addColorStop(1, 'rgba(0,168,136,0)'); return g;
       } }] },
     options: baseOptions({
       x: { type: 'linear', ticks: { color: C.text2, maxRotation: 0, callback: (v) => fmtTime(v), autoSkipPadding: 24 } },
       y: { ticks: { color: C.text2 }, title: { display: true, text: 'NTU', color: C.text2 } },
       plugins: {
         tooltip: {
-          backgroundColor: 'rgba(36,24,96,0.94)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1, padding: 10, cornerRadius: 10,
+          backgroundColor: 'rgba(24,34,58,0.96)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1, padding: 10, cornerRadius: 10,
           callbacks: {
             title: (it) => fmtDateTime(it[0].parsed.x),
             label: (it) => ` ${fmtNum(it.parsed.y, 1)} NTU${it.raw.valve ? ' · วาล์วเปิด' : ''}`,
@@ -161,7 +161,7 @@ function initCharts() {
     }),
   });
 
-  const barDs = (label) => ({ label, data: [], backgroundColor: 'rgba(255,255,255,0.82)', hoverBackgroundColor: '#ffc24b', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.9 });
+  const barDs = (label) => ({ label, data: [], backgroundColor: C.s1, hoverBackgroundColor: '#2fd3c5', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.9 });
 
   charts.daily = new Chart($('chartDaily'), {
     type: 'bar', data: { labels: [], datasets: [barDs('โบลว์น้ำออก')] },
@@ -189,8 +189,8 @@ function initCharts() {
   charts.turb = new Chart($('chartTurb'), {
     type: 'line',
     data: { labels: TH_MONTH, datasets: [
-      { label: 'เฉลี่ย', data: [], borderColor: C.s1, backgroundColor: C.s1, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#3b2a96', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
-      { label: 'สูงสุด', data: [], borderColor: C.s2, backgroundColor: C.s2, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#3b2a96', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
+      { label: 'เฉลี่ย', data: [], borderColor: C.s1, backgroundColor: C.s1, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#1f2b47', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
+      { label: 'สูงสุด', data: [], borderColor: C.s2, backgroundColor: C.s2, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#1f2b47', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
     ] },
     options: baseOptions({
       y: { title: { display: true, text: 'NTU', color: C.text2 } },
