@@ -12,6 +12,39 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <!-- สภาพแวดล้อมรอบตัว (Spatial environment): ภูเขา–ทะเลสาบยามเย็น อยู่หลังหน้าต่างลอย -->
+  <div class="env" aria-hidden="true">
+    <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="eSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0e1f3d" /><stop offset=".45" stop-color="#2d4f7c" /><stop offset=".62" stop-color="#d58a6a" /><stop offset=".7" stop-color="#f2b98b" />
+        </linearGradient>
+        <linearGradient id="eLake" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3f6f8f" /><stop offset=".5" stop-color="#1f3d5c" /><stop offset="1" stop-color="#0b1a2e" />
+        </linearGradient>
+        <radialGradient id="eSun" cx=".62" cy=".64" r=".35">
+          <stop offset="0" stop-color="#ffd9a8" stop-opacity=".9" /><stop offset="1" stop-color="#ffd9a8" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="1600" height="1000" fill="url(#eSky)" />
+      <rect width="1600" height="1000" fill="url(#eSun)" />
+      <path d="M0 640 L180 520 L320 600 L520 430 L700 580 L860 470 L1040 600 L1220 450 L1400 570 L1600 500 V700 H0 Z" fill="#3b4f72" opacity=".75" />
+      <path d="M0 690 L220 590 L420 660 L640 560 L860 650 L1080 580 L1300 660 L1480 600 L1600 640 V720 H0 Z" fill="#23365a" />
+      <rect y="700" width="1600" height="300" fill="url(#eLake)" />
+      <g stroke="#ffd9a8" stroke-linecap="round" opacity=".45">
+        <path d="M900 730 h120" stroke-width="3" /><path d="M940 760 h80" stroke-width="2" /><path d="M960 790 h50" stroke-width="2" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- Ornament: แถบนำทางลอยด้านข้าง -->
+  <nav class="ornament" aria-label="ไปยังส่วนต่าง ๆ">
+    <a href="#secPlant" title="แผนผังการไหล"><svg viewBox="0 0 24 24"><path d="M12 2.5c-3.6 4.6-6.5 8.3-6.5 11.6a6.5 6.5 0 0 0 13 0c0-3.3-2.9-7-6.5-11.6Z"/></svg><span>แผนผัง</span></a>
+    <a href="#secNow" title="สถานะปัจจุบัน"><svg viewBox="0 0 24 24"><path d="M12 4a9 9 0 0 0-9 9h2.2A6.8 6.8 0 0 1 12 6.2V4Zm1 0v2.2A6.8 6.8 0 0 1 18.8 13H21a9 9 0 0 0-8-9Zm-.9 10.6 5-6.1-6.3 4.8a1.4 1.4 0 1 0 1.3 1.3Z"/></svg><span>สถานะ</span></a>
+    <a href="#secLive" title="กราฟเรียลไทม์"><svg viewBox="0 0 24 24"><path d="M3 17.5 8.5 12l3.5 3.5L19 8.5V12h2V5h-7v2h3.6L12 12.6 8.5 9.1 1.6 16.1 3 17.5Z"/></svg><span>เรียลไทม์</span></a>
+    <a href="#secStats" title="สถิติ"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10H4Zm6.5 0V4h3v16h-3ZM17 20v-7h3v7h-3Z"/></svg><span>สถิติ</span></a>
+    <a href="#secEvents" title="เหตุการณ์"><svg viewBox="0 0 24 24"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22Zm6.5-6V11a6.5 6.5 0 0 0-5-6.3V4a1.5 1.5 0 0 0-3 0v.7a6.5 6.5 0 0 0-5 6.3v5l-2 2v1h17v-1l-2-2Z"/></svg><span>เหตุการณ์</span></a>
+  </nav>
 
   <header class="topbar glass">
     <div class="brand">
@@ -37,7 +70,7 @@
 
   <main class="grid">
     <!-- แผนผังการไหลของน้ำผ่านเซ็นเซอร์ -->
-    <section class="card glass span-12 plant-card">
+    <section id="secPlant" class="card glass span-12 plant-card">
       <div class="card-head">
         <h2>แผนผังการไหลของน้ำ</h2>
         <div class="plant-chips">
@@ -152,7 +185,7 @@
     </section>
 
     <!-- ค่าความขุ่นปัจจุบัน -->
-    <section class="card glass span-4">
+    <section id="secNow" class="card glass span-4">
       <div class="card-head"><h2>ความขุ่นปัจจุบัน</h2><span class="tag" id="ntuState">—</span></div>
       <div class="gauge-wrap">
         <svg class="gauge" viewBox="0 0 200 120" role="img" aria-labelledby="gaugeTitle">
@@ -216,7 +249,7 @@
     </section>
 
     <!-- กราฟเรียลไทม์ -->
-    <section class="card glass span-8">
+    <section id="secLive" class="card glass span-8">
       <div class="card-head">
         <h2>ความขุ่นแบบเรียลไทม์</h2>
         <div class="seg" id="rangeSeg" role="group" aria-label="ช่วงเวลา">
@@ -250,7 +283,7 @@
     </section>
 
     <!-- รายวัน -->
-    <section class="card glass span-6">
+    <section id="secStats" class="card glass span-6">
       <div class="card-head"><h2>โบลว์น้ำออกรายวัน</h2><span class="muted small">30 วันล่าสุด</span></div>
       <div class="chart-box"><canvas id="chartDaily" aria-label="จำนวนครั้งที่โบลว์น้ำออกรายวัน"></canvas></div>
     </section>
@@ -297,7 +330,7 @@
     </section>
 
     <!-- บันทึกเหตุการณ์ -->
-    <section class="card glass span-7">
+    <section id="secEvents" class="card glass span-7">
       <div class="card-head"><h2>บันทึกเหตุการณ์ &amp; การแจ้งเตือน</h2></div>
       <ul class="events" id="eventList"></ul>
     </section>

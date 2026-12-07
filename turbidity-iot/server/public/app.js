@@ -2,8 +2,8 @@
 const $ = (id) => document.getElementById(id);
 const TH_MONTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const C = {
-  s1: '#00a888', s2: '#e76624', text: '#eaf0fb', text2: '#98a8c8',
-  grid: 'rgba(255,255,255,0.07)', axis: 'rgba(255,255,255,0.18)', open: 'rgba(251,179,21,0.16)', warning: '#fbb315',
+  s1: '#40a9ff', s2: '#ff8a3d', text: '#ffffff', text2: 'rgba(255,255,255,0.68)',
+  grid: 'rgba(255,255,255,0.09)', axis: 'rgba(255,255,255,0.22)', open: 'rgba(251,179,21,0.16)', warning: '#fbb315',
 };
 
 let status = null;
@@ -121,8 +121,8 @@ function baseOptions(extra = {}) {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(24,34,58,0.96)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1,
-        titleColor: C.text, bodyColor: C.text, padding: 10, cornerRadius: 10, boxWidth: 14, boxHeight: 2, usePointStyle: false,
+        backgroundColor: 'rgba(42,51,70,0.96)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1,
+        titleColor: C.text, bodyColor: C.text, padding: 10, cornerRadius: 14, boxWidth: 14, boxHeight: 2, usePointStyle: false,
       },
       ...extra.plugins,
     },
@@ -144,14 +144,14 @@ function initCharts() {
       fill: true, backgroundColor: (ctx) => {
         const { chart } = ctx; const a = chart.chartArea; if (!a) return 'transparent';
         const g = chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
-        g.addColorStop(0, 'rgba(0,168,136,0.30)'); g.addColorStop(1, 'rgba(0,168,136,0)'); return g;
+        g.addColorStop(0, 'rgba(64,169,255,0.32)'); g.addColorStop(1, 'rgba(64,169,255,0)'); return g;
       } }] },
     options: baseOptions({
       x: { type: 'linear', ticks: { color: C.text2, maxRotation: 0, callback: (v) => fmtTime(v), autoSkipPadding: 24 } },
       y: { ticks: { color: C.text2 }, title: { display: true, text: 'NTU', color: C.text2 } },
       plugins: {
         tooltip: {
-          backgroundColor: 'rgba(24,34,58,0.96)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1, padding: 10, cornerRadius: 10,
+          backgroundColor: 'rgba(42,51,70,0.96)', borderColor: 'rgba(255,255,255,0.18)', borderWidth: 1, padding: 10, cornerRadius: 14,
           callbacks: {
             title: (it) => fmtDateTime(it[0].parsed.x),
             label: (it) => ` ${fmtNum(it.parsed.y, 1)} NTU${it.raw.valve ? ' · วาล์วเปิด' : ''}`,
@@ -161,7 +161,7 @@ function initCharts() {
     }),
   });
 
-  const barDs = (label) => ({ label, data: [], backgroundColor: C.s1, hoverBackgroundColor: '#2fd3c5', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.9 });
+  const barDs = (label) => ({ label, data: [], backgroundColor: C.s1, hoverBackgroundColor: '#8cc9ff', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.9 });
 
   charts.daily = new Chart($('chartDaily'), {
     type: 'bar', data: { labels: [], datasets: [barDs('โบลว์น้ำออก')] },
@@ -189,8 +189,8 @@ function initCharts() {
   charts.turb = new Chart($('chartTurb'), {
     type: 'line',
     data: { labels: TH_MONTH, datasets: [
-      { label: 'เฉลี่ย', data: [], borderColor: C.s1, backgroundColor: C.s1, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#1f2b47', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
-      { label: 'สูงสุด', data: [], borderColor: C.s2, backgroundColor: C.s2, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#1f2b47', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
+      { label: 'เฉลี่ย', data: [], borderColor: C.s1, backgroundColor: C.s1, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#2a3346', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
+      { label: 'สูงสุด', data: [], borderColor: C.s2, backgroundColor: C.s2, borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#2a3346', pointBorderWidth: 2, tension: 0.3, spanGaps: true },
     ] },
     options: baseOptions({
       y: { title: { display: true, text: 'NTU', color: C.text2 } },
@@ -531,4 +531,30 @@ function boot() {
   setInterval(loadEvents, 10000);
   setInterval(loadStats, 60000);
 }
+// ---------------------------------------------------------------- Spatial UI: แสงตามเมาส์ + เอียง 3 มิติเล็กน้อย + ไฮไลต์เมนูลอย
+function initSpatial() {
+  const fine = window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches;
+  if (fine) {
+    document.querySelectorAll('.card.glass').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        card.style.setProperty('--mx', `${x * 100}%`);
+        card.style.setProperty('--my', `${y * 100}%`);
+        card.style.setProperty('--ry', `${(x - 0.5) * 2.4}deg`);   // เอียงไม่เกิน ±1.2°
+        card.style.setProperty('--rx', `${(0.5 - y) * 2.4}deg`);
+      });
+      card.addEventListener('pointerleave', () => { card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
+    });
+  }
+  const links = [...document.querySelectorAll('.ornament a')];
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#${en.target.id}`));
+    });
+  }, { rootMargin: '-40% 0px -55% 0px' });
+  links.forEach((a) => { const t = document.querySelector(a.getAttribute('href')); if (t) io.observe(t); });
+}
+
 document.addEventListener('DOMContentLoaded', boot);
+document.addEventListener('DOMContentLoaded', initSpatial);
