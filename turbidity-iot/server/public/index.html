@@ -6,9 +6,10 @@
   <title>AquaGuard · ระบบตรวจวัดความขุ่นน้ำ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <script src="/vendor/chart.umd.js" defer></script>
+  <script src="pixelplant.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -46,102 +47,27 @@
         </div>
       </div>
 
-      <div class="plant-wrap">
-        <svg id="plant" class="plant" viewBox="0 0 1200 430" role="img" aria-labelledby="plantTitle plantDesc">
-          <title id="plantTitle">แผนผังการไหลของน้ำผ่านเซ็นเซอร์วัดความขุ่นและวาล์วโบลว์ดาวน์</title>
-          <desc id="plantDesc">น้ำไหลจากซ้ายผ่านเซ็นเซอร์วัดความขุ่น ไปยังท่อน้ำใช้งาน และแยกลงท่อโบลว์ทิ้งผ่านวาล์วโซลินอยด์</desc>
-          <defs>
-            <path id="pMain" d="M 40 200 H 1160" />
-            <path id="pBranch" d="M 800 200 V 330 H 1060 V 395" />
-            <linearGradient id="gPipe" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#5d7290" /><stop offset=".5" stop-color="#2a3a52" /><stop offset="1" stop-color="#4b5f7c" />
-            </linearGradient>
-            <linearGradient id="gBrass" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#f1d58f" /><stop offset=".55" stop-color="#c59a45" /><stop offset="1" stop-color="#8e6a26" />
-            </linearGradient>
-            <linearGradient id="gCell" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="rgba(255,255,255,.28)" /><stop offset="1" stop-color="rgba(255,255,255,.06)" />
-            </linearGradient>
-            <linearGradient id="gBeam" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ff5d7a" stop-opacity=".95" /><stop offset="1" stop-color="#ff5d7a" stop-opacity="0" />
-            </linearGradient>
-            <filter id="fGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter>
-            <clipPath id="clipMain"><rect x="40" y="184" width="1120" height="32" rx="16" /></clipPath>
-          </defs>
+      <div class="plant-wrap" id="plantWrap">
+        <!-- ภาพพิกเซลอาร์ต: วาดบน canvas ความละเอียดต่ำ แล้วขยายแบบไม่เบลอ -->
+        <canvas id="plant" class="plant" width="256" height="104" role="img"
+          aria-label="แผนผังพิกเซลอาร์ต: น้ำไหลผ่านเซ็นเซอร์วัดความขุ่น ไปยังท่อน้ำใช้งาน และแยกลงท่อโบลว์ทิ้งผ่านวาล์วโซลินอยด์"></canvas>
 
-          <!-- ป้ายทางเข้า/ออก -->
-          <g class="p-label">
-            <text x="40" y="140">น้ำเข้า</text>
-            <path class="p-arrow" d="M 44 156 h 70 m -12 -8 l 12 8 l -12 8" />
-            <text x="1160" y="140" text-anchor="end">น้ำใช้งาน</text>
-            <path class="p-arrow" d="M 1086 156 h 70 m -12 -8 l 12 8 l -12 8" />
-          </g>
+        <!-- ป้ายข้อความวางทับภาพ (อ่านภาษาไทยได้ชัด) -->
+        <span class="px-label" style="left:2%;top:10%">น้ำเข้า</span>
+        <span class="px-label" style="right:2%;top:10%">น้ำใช้งาน</span>
 
-          <!-- ท่อหลัก -->
-          <use href="#pMain" class="pipe-wall" />
-          <use href="#pMain" class="pipe-water" id="waterMain" />
-          <use href="#pMain" class="pipe-streak" />
-          <g id="partsMain" clip-path="url(#clipMain)"></g>
-          <use href="#pMain" class="pipe-shine" />
+        <div class="px-badge" id="ntuBadge" style="left:46%;top:3%">
+          <span class="px-b-label">เซ็นเซอร์ความขุ่น</span>
+          <span class="px-b-row"><b id="pNtu" class="px-num">--</b><i class="px-unit">NTU</i></span>
+        </div>
+        <span class="px-status" id="pSensorTxt" style="left:30%;top:53%">—</span>
 
-          <!-- ท่อแยกโบลว์ทิ้ง -->
-          <use href="#pBranch" class="pipe-wall" />
-          <path class="pipe-water" id="waterBranchA" d="M 800 200 V 330 H 935" />
-          <path class="pipe-water branch-out" id="waterBranchB" d="M 935 330 H 1060 V 395" />
-          <use href="#pBranch" class="pipe-streak branch-streak" />
-          <g id="partsBranch" class="branch-out"></g>
-
-          <!-- ข้อต่อสามทาง -->
-          <rect x="772" y="172" width="56" height="56" rx="10" class="fitting" />
-
-          <!-- เซ็นเซอร์วัดความขุ่น (flow cell + probe) -->
-          <g id="sensor" class="sensor">
-            <rect x="330" y="160" width="180" height="80" rx="18" class="cell" />
-            <rect x="330" y="160" width="180" height="80" rx="18" fill="url(#gCell)" />
-            <g class="beam-g">
-              <rect x="408" y="150" width="24" height="86" rx="12" fill="url(#gBeam)" class="beam" />
-              <rect x="408" y="150" width="24" height="86" rx="12" fill="url(#gBeam)" class="beam" filter="url(#fGlow)" />
-            </g>
-            <rect x="396" y="86" width="48" height="74" rx="10" class="probe" />
-            <rect x="396" y="146" width="48" height="10" class="probe-band" />
-            <path d="M 420 86 C 420 60 470 64 470 40" class="cable" />
-            <circle cx="420" cy="104" r="6" class="probe-led" id="probeLed" />
-            <!-- ป้ายค่าที่อ่านได้ -->
-            <g transform="translate(500 18)">
-              <rect width="250" height="110" rx="20" class="badge" id="ntuBadge" />
-              <text x="20" y="34" class="b-label">เซ็นเซอร์ความขุ่น</text>
-              <text x="20" y="84" class="b-value" id="pNtu">--</text>
-              <text x="230" y="84" class="b-unit" text-anchor="end">NTU</text>
-            </g>
-            <text x="420" y="290" text-anchor="middle" class="p-status" id="pSensorTxt">—</text>
-          </g>
-
-          <!-- วาล์วโซลินอยด์ ½" -->
-          <g id="valveG" class="valve-g">
-            <rect x="905" y="304" width="60" height="52" rx="10" fill="url(#gBrass)" class="brass" />
-            <rect x="916" y="252" width="38" height="52" rx="8" class="coil" />
-            <rect x="922" y="242" width="26" height="12" rx="4" class="coil-cap" />
-            <circle cx="935" cy="278" r="7" class="coil-led" />
-            <text x="935" y="236" text-anchor="middle" class="p-small">12V</text>
-            <g transform="translate(978 236)">
-              <rect width="212" height="66" rx="16" class="badge" id="valveBadge" />
-              <text x="18" y="26" class="b-label">วาล์วโบลว์ ½″</text>
-              <text x="18" y="54" class="b-state" id="pValve">ปิด</text>
-            </g>
-          </g>
-
-          <!-- ท่อระบาย / หยดน้ำ -->
-          <g class="drain">
-            <path d="M 1030 400 h 60" class="grate" />
-            <g class="branch-out drops">
-              <circle cx="1052" cy="404" r="5" class="drop d1" />
-              <circle cx="1068" cy="404" r="4" class="drop d2" />
-              <circle cx="1060" cy="404" r="5" class="drop d3" />
-            </g>
-            <text x="1022" y="410" text-anchor="end" class="p-small">ท่อโบลว์ทิ้ง</text>
-          </g>
-          <text x="860" y="380" class="p-small" text-anchor="middle" id="pBranchTxt">น้ำนิ่ง (วาล์วปิด)</text>
-        </svg>
+        <div class="px-badge" id="valveBadge" style="right:36%;top:55%">
+          <span class="px-b-label">วาล์วโบลว์ ½″</span>
+          <b class="px-state" id="pValve">ปิด</b>
+        </div>
+        <span class="px-small" id="pBranchTxt" style="left:67%;top:83%">น้ำนิ่ง (วาล์วปิด)</span>
+        <span class="px-small" style="left:67%;top:92%">↳ ท่อโบลว์ทิ้ง</span>
       </div>
 
       <div class="turb-scale">

@@ -200,32 +200,11 @@ function initCharts() {
 }
 
 // ---------------------------------------------------------------- แผนผังการไหลของน้ำ
-const SVGNS = 'http://www.w3.org/2000/svg';
-const PARTS_MAIN = 28, PARTS_BRANCH = 13;   // ต้องไม่หารด้วย 11 ลงตัว
 const WATER_CLEAR = [63, 183, 232], WATER_MUDDY = [168, 122, 69];
 
-// สร้างตะกอนที่ลอยไปตามท่อ (SMIL animateMotion — ทำงานบน Safari/iPad ได้)
+// ภาพพิกเซลอาร์ตวาดโดย pixelplant.js
 function initPlant() {
-  const make = (groupId, pathId, n, dur) => {
-    const g = $(groupId);
-    for (let i = 0; i < n; i++) {
-      const wrap = document.createElementNS(SVGNS, 'g');
-      wrap.setAttribute('transform', `translate(0 ${((i * 7) % 21) - 10})`);   // กระจายขึ้นลงในท่อ
-      const c = document.createElementNS(SVGNS, 'circle');
-      c.setAttribute('r', String(2.5 + ((i * 5) % 4)));
-      c.setAttribute('class', 'particle');
-      c.style.opacity = '0';
-      const m = document.createElementNS(SVGNS, 'animateMotion');
-      m.setAttribute('dur', `${dur + (i % 3) * 0.6}s`);
-      m.setAttribute('repeatCount', 'indefinite');
-      m.setAttribute('begin', `-${((i / n) * dur).toFixed(2)}s`);
-      const mp = document.createElementNS(SVGNS, 'mpath');
-      mp.setAttribute('href', `#${pathId}`);
-      m.append(mp); c.append(m); wrap.append(c); g.append(wrap);
-    }
-  };
-  make('partsMain', 'pMain', PARTS_MAIN, 6);
-  make('partsBranch', 'pBranch', PARTS_BRANCH, 3.2);
+  if (window.PixelPlant) PixelPlant.init($('plant'));
 }
 
 function renderPlant(s) {
@@ -247,16 +226,8 @@ function renderPlant(s) {
   const rgb = d.sensor_fault ? [107, 122, 143] : WATER_CLEAR.map((c, i) => Math.round(c + (WATER_MUDDY[i] - c) * t));
   document.documentElement.style.setProperty('--water', `rgb(${rgb.join(',')})`);   // ใช้ร่วมกับท่อในการ์ดวาล์ว
 
-  // ปริมาณตะกอนตามความขุ่น
-  const show = (groupId, n) => {
-    const vis = d.sensor_fault ? 0 : Math.round(n * (0.12 + 0.88 * t));
-    // เลือกตะกอนที่แสดงแบบกระจาย (ไม่จับกลุ่มกัน): ลำดับ = i·k mod n โดย k เป็นจำนวนเฉพาะสัมพัทธ์กับ n
-    $(groupId).querySelectorAll('.particle').forEach((c, i) => {
-      const rank = (i * 11) % n;
-      c.style.opacity = rank < vis ? String(0.55 + 0.4 * t) : '0';
-    });
-  };
-  show('partsMain', PARTS_MAIN); show('partsBranch', PARTS_BRANCH);
+  // ส่งสถานะให้ภาพพิกเซล: สีน้ำ + ปริมาณตะกอน + วาล์ว + ออนไลน์
+  window.PixelPlant?.set({ t, water: rgb, valve: !!d.valve, fault: !!d.sensor_fault, online });
 
   $('pNtu').textContent = d.ntu == null || d.sensor_fault ? '--' : fmtNum(ntu, ntu >= 1000 ? 0 : 1);
   $('pSensorTxt').textContent = d.sensor_fault ? '⚠ เซ็นเซอร์ผิดปกติ'
@@ -279,10 +250,6 @@ function renderPlant(s) {
   $('scaleNow').hidden = !!d.sensor_fault || d.ntu == null;
   $('scaleNow').title = `${fmtNum(ntu, 1)} NTU`;
 
-  // หยุด SMIL ด้วยเมื่อออฟไลน์
-  const svg = $('plant');
-  if (online && svg.animationsPaused?.()) svg.unpauseAnimations();
-  if (!online && !svg.animationsPaused?.()) svg.pauseAnimations();
 }
 
 // ---------------------------------------------------------------- render: status

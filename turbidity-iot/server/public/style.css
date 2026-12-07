@@ -224,14 +224,14 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 @media (prefers-reduced-motion: reduce) { .flow, .pill .dot { animation: none !important; } }
 
 /* =====================================================================
-   แผนผังการไหลของน้ำ (ขนาดใหญ่ อ่านง่ายบนจอคอม/iPad)
+   แผนผังการไหลของน้ำ — พิกเซลอาร์ต (canvas 256×104 ขยายแบบไม่เบลอ)
    ===================================================================== */
 .span-12 { grid-column: span 12; }
 :root { --water: #3fb7e8; }
 .plant-card { padding-bottom: 14px; }
-.plant-wrap { border-radius: 22px; background: radial-gradient(800px 260px at 35% 45%, rgba(63,183,232,0.08), transparent 70%), var(--bg-deep);
-  box-shadow: var(--inset); overflow: hidden; }
-.plant { display: block; width: 100%; height: auto; min-height: 260px; max-height: 520px; font-family: inherit; }
+.plant-wrap { position: relative; container-type: inline-size; border-radius: 22px; background: var(--bg-deep);
+  box-shadow: var(--inset); overflow: hidden; padding: 10px; }
+.plant { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 12px; }
 
 .plant-chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 0.9rem;
@@ -241,87 +241,46 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .chip.warn { color: var(--warning); } .chip.warn .chip-dot { background: var(--warning); box-shadow: 0 0 0 4px rgba(251,179,21,.2); }
 .chip.bad { color: #ff8a8b; } .chip.bad .chip-dot { background: var(--critical); }
 
-/* ท่อ */
-.pipe-wall { fill: none; stroke: #33465f; stroke-width: 50; stroke-linejoin: round; stroke-linecap: round; }
-.pipe-water { fill: none; stroke: var(--water); stroke-width: 34; stroke-linejoin: round; stroke-linecap: round; transition: stroke 1.2s ease; }
-.pipe-shine { fill: none; stroke: rgba(255,255,255,0.16); stroke-width: 4; transform: translateY(-12px); stroke-linejoin: round; pointer-events: none; }
-.pipe-streak { fill: none; stroke: rgba(255,255,255,0.55); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 26 54;
-  animation: streak 1.1s linear infinite; }
-@keyframes streak { to { stroke-dashoffset: -80; } }
-.fitting { fill: #3c516d; stroke: rgba(255,255,255,0.18); stroke-width: 2; }
+/* ป้ายวางทับภาพ — ขนาดอิงความกว้างกล่อง (cqw) จึงสัดส่วนตรงกับภาพทุกจอ */
+.plant-wrap > span, .plant-wrap > div { position: absolute; }
+.px-label { font-size: clamp(11px, 2.1cqw, 30px); font-weight: 700; color: var(--text); text-shadow: 2px 2px 0 #0b1222; }
+.px-status { transform: translateX(-50%); white-space: nowrap; font-size: clamp(11px, 1.9cqw, 28px); font-weight: 700; color: var(--good-ink); text-shadow: 2px 2px 0 #0b1222; }
+.px-small { white-space: nowrap; font-size: clamp(10px, 1.45cqw, 20px); color: var(--text-2); text-shadow: 2px 2px 0 #0b1222; }
 
-/* ตะกอน */
-.particle { fill: #c99a62; }
-.plant-card[data-turbid="1"] .particle { fill: #b9773a; }
+/* กรอบป้ายสไตล์พิกเซล: มุมหยักด้วย box-shadow แทน border-radius */
+.px-badge { display: flex; flex-direction: column; gap: .35cqw; padding: .9cqw 1.4cqw; background: #142037; color: var(--text);
+  --pb: #3a4f74;
+  box-shadow: 0 -.45cqw 0 0 var(--pb), 0 .45cqw 0 0 var(--pb), -.45cqw 0 0 0 var(--pb), .45cqw 0 0 0 var(--pb), .45cqw .9cqw 0 0 #0b1222; }
+.px-b-label { font-size: clamp(9px, 1.35cqw, 19px); color: var(--text-2); white-space: nowrap; }
+.px-b-row { display: flex; align-items: baseline; gap: 1.2cqw; }
+.px-num { font-family: "Press Start 2P", ui-monospace, monospace; font-size: clamp(14px, 3.2cqw, 46px); font-weight: 400; line-height: 1.1; letter-spacing: -.05em; }
+.px-unit { font-family: "Press Start 2P", ui-monospace, monospace; font-style: normal; font-size: clamp(8px, 1.15cqw, 16px); color: var(--text-2); }
+.px-state { font-size: clamp(12px, 2cqw, 28px); font-weight: 700; color: #ff8a8b; white-space: nowrap; }
 
-/* ท่อแยก: เคลื่อนไหวเฉพาะตอนวาล์วเปิด */
-.branch-out, .branch-streak { opacity: 0; transition: opacity .6s ease; }
-.plant-card[data-valve="1"] .branch-out { opacity: 1; }
-.plant-card[data-valve="1"] .branch-streak { opacity: 1; }
-#waterBranchA { opacity: 0.75; }
+.plant-card[data-turbid="1"] .px-status { color: var(--warning); }
+.plant-card[data-fault="1"] .px-status { color: #ff8a8b; }
+.plant-card[data-turbid="1"] #ntuBadge { --pb: var(--warning); }
+.plant-card[data-fault="1"] #ntuBadge { --pb: var(--critical); }
+.plant-card[data-valve="1"] #valveBadge { --pb: var(--aqua); }
+.plant-card[data-valve="1"] .px-state { color: var(--aqua); }
+.plant-card[data-valve="1"] #pBranchTxt { color: var(--warning); }
 
-/* เซ็นเซอร์ */
-.cell { fill: rgba(140,200,255,0.10); stroke: rgba(200,230,255,0.55); stroke-width: 3; }
-.probe { fill: #1b2433; stroke: #5d7290; stroke-width: 2; }
-.probe-band { fill: #2fd3c5; }
-.cable { fill: none; stroke: #1b2433; stroke-width: 8; stroke-linecap: round; }
-.probe-led { fill: var(--good); animation: blink 1.6s ease-in-out infinite; }
-@keyframes blink { 50% { opacity: .25; } }
-.beam { animation: beam 1.6s ease-in-out infinite; transform-origin: 420px 150px; }
-@keyframes beam { 0%,100% { opacity: .45; transform: scaleY(.9); } 50% { opacity: 1; transform: scaleY(1); } }
-.plant-card[data-fault="1"] .beam-g { display: none; }
-.plant-card[data-fault="1"] .probe-led { fill: var(--critical); animation-duration: .4s; }
-.plant-card[data-fault="1"] .cell { stroke: var(--critical); }
-
-/* ป้าย */
-.badge { fill: #223152; stroke: rgba(255,255,255,0.22); stroke-width: 1.5; transition: stroke .4s; }
-.plant-card[data-turbid="1"] #ntuBadge { stroke: var(--warning); stroke-width: 2.5; }
-.plant-card[data-fault="1"] #ntuBadge { stroke: var(--critical); stroke-width: 2.5; }
-.plant-card[data-valve="1"] #valveBadge { stroke: var(--aqua); stroke-width: 2.5; }
-.b-label { fill: var(--text-2); font-size: 19px; }
-.b-value { fill: var(--text); font-size: 52px; font-weight: 700; }
-.b-unit { fill: var(--text-2); font-size: 22px; }
-.b-state { fill: #ff8a8b; font-size: 26px; font-weight: 700; }
-.plant-card[data-valve="1"] .b-state { fill: var(--aqua); }
-.p-label text { fill: var(--text); font-size: 26px; font-weight: 600; }
-.p-arrow { fill: none; stroke: var(--text-2); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.p-status { fill: var(--good-ink); font-size: 24px; font-weight: 600; }
-.plant-card[data-turbid="1"] .p-status { fill: var(--warning); }
-.plant-card[data-fault="1"] .p-status { fill: #ff8a8b; }
-.p-small { fill: var(--text-2); font-size: 18px; }
-
-/* วาล์ว */
-.coil { fill: #1f2a3b; stroke: #5d7290; stroke-width: 2; }
-.coil-cap { fill: #3c516d; }
-.coil-led { fill: #c9302c; transition: fill .3s; }
-.plant-card[data-valve="1"] .coil-led { fill: var(--good); filter: drop-shadow(0 0 6px #0aac23); }
-.plant-card[data-valve="1"] .coil { stroke: var(--aqua); }
-
-/* ท่อระบาย */
-.grate { stroke: #8aa0bd; stroke-width: 6; stroke-linecap: round; }
-.drop { fill: var(--water); animation: drop 0.9s ease-in infinite; }
-.d2 { animation-delay: .3s; } .d3 { animation-delay: .6s; }
-@keyframes drop { 0% { transform: translateY(-8px); opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
-
-/* ออฟไลน์: หยุดภาพเคลื่อนไหว (ไม่รู้สถานะจริง) */
+/* ออฟไลน์: ภาพหยุดนิ่ง (ไม่รู้สถานะจริง) */
 .plant-card[data-online="0"] .plant { filter: grayscale(0.7) brightness(0.85); }
-.plant-card[data-online="0"] .plant * { animation-play-state: paused !important; }
 
-/* สเกลความขุ่น */
-.turb-scale { display: flex; align-items: center; gap: 20px; margin-top: 14px; }
-.scale-bar { position: relative; flex: 1; height: 12px; border-radius: 99px; box-shadow: var(--inset-sm), 0 0 0 3px var(--bg-deep);
+/* สเกลความขุ่น — แถบบล็อกพิกเซล 16 ช่อง */
+.turb-scale { display: flex; align-items: center; gap: 20px; margin-top: 18px; }
+.scale-bar { position: relative; flex: 1; height: 14px; box-shadow: 0 0 0 3px #0b1222;
   background: linear-gradient(90deg, #3fb7e8, #7fb4a5 35%, #b8955a 65%, #8a5a2b); }
-.scale-thr { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed rgba(255,255,255,0.8); }
-.scale-thr b { position: absolute; top: -22px; left: 0; transform: translateX(-50%); font-size: 0.75rem; font-weight: 500; color: var(--text-2); white-space: nowrap; }
-.scale-now { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%);
-  background: #fff; border: 4px solid var(--bg); box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(0,0,0,.4); transition: left .8s ease; }
+.scale-bar::after { content: ""; position: absolute; inset: 0;   /* แบ่งเป็นช่อง ๆ แบบพิกเซล */
+  background: repeating-linear-gradient(90deg, transparent 0 calc(6.25% - 3px), #0b1222 calc(6.25% - 3px) 6.25%); }
+.scale-thr { position: absolute; top: -8px; bottom: -8px; width: 0; border-left: 3px dashed #fff; z-index: 1; }
+.scale-thr b { position: absolute; top: -24px; left: 0; transform: translateX(-50%); font-size: 0.75rem; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+.scale-now { position: absolute; top: 50%; width: 14px; height: 26px; transform: translate(-50%, -50%); z-index: 2;
+  background: #fff; box-shadow: 0 0 0 3px #0b1222, 4px 4px 0 3px rgba(0,0,0,.35); transition: left .8s steps(8); }
 
 /* แท็บเล็ต / iPad: ปุ่มใหญ่ขึ้น แตะง่าย */
 @media (max-width: 1100px) {
   .mode-switch button, .seg button { min-height: 44px; font-size: 0.95rem; }
   .btn { min-height: 44px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pipe-streak, .beam, .probe-led, .drop { animation: none !important; }
-  #partsMain, #partsBranch { display: none; }
 }
