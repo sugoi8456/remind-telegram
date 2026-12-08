@@ -15,6 +15,7 @@ AquaGuard - ระบบตรวจวัดความขุ่นน้ำ &
     tools/simulate.js      จำลองบอร์ด ESP32 (ทดสอบโดยไม่มีฮาร์ดแวร์)
     tools/seed-demo.js     ใส่สถิติตัวอย่าง (ห้ามใช้บนระบบจริง)
     .env.example           ตัวอย่างค่าตั้ง -> คัดลอกเป็น .env แล้วแก้
+    LINE-OA-GUIDE.md       คู่มือตั้งค่า LINE OA ทีละขั้น
     -> ใช้งาน: ติดตั้ง Node.js 18+ แล้วในโฟลเดอร์ server รัน
          npm install
          copy .env.example .env      (Mac/Linux: cp .env.example .env)

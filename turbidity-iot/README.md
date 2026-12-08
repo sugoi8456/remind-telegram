@@ -13,6 +13,7 @@ turbidity-iot/
 │       ├── turbidity_valve.ino
 │       └── config.h            ← ตั้งค่า Wi-Fi, URL เซิร์ฟเวอร์, ขา, ค่ามาตรฐาน
 ├── server/                     ← [2] Node.js (Express + SQLite)
+│   ├── LINE-OA-GUIDE.md        ← คู่มือตั้งค่า LINE OA ทีละขั้น
 │   ├── server.js               ← API + LINE webhook + เสิร์ฟหน้าเว็บ
 │   ├── src/                    ← db, service (สถิติ/แจ้งเตือน), line, monitor
 │   ├── public/                 ← หน้าเว็บแดชบอร์ด (index.html, style.css, app.js)
@@ -151,13 +152,15 @@ node tools/seed-demo.js --clear  # ล้างสถิติทั้งหม
 
 ## 5. ตั้งค่า LINE Official Account
 
-1. เข้า <https://developers.line.biz/console/> → สร้าง Provider → สร้าง **Messaging API channel** (จะได้ LINE OA ใหม่)
-2. แท็บ **Basic settings** → คัดลอก **Channel secret** → ใส่ `LINE_CHANNEL_SECRET`
-3. แท็บ **Messaging API** → **Channel access token (long-lived)** → Issue → ใส่ `LINE_CHANNEL_ACCESS_TOKEN`
-4. **Webhook URL** = `https://<โดเมนของคุณ>/api/line/webhook` → กด Verify → เปิด **Use webhook**
-5. ใน LINE Official Account Manager ปิด **Auto-reply messages** (ให้ระบบตอบเอง)
-6. ผู้ดูแลแต่ละคนสแกน QR เพิ่มเพื่อน LINE OA แล้วพิมพ์ **`สมัคร 1234`** (ตามรหัส `LINE_REGISTER_CODE`)
-   - เชิญ OA เข้า **กลุ่ม LINE** แล้วพิมพ์ `สมัคร 1234` ในกลุ่ม → แจ้งเตือนเข้ากลุ่มทั้งกลุ่ม
+> คู่มือละเอียดทีละขั้น (ngrok / Cloudflare Tunnel, เปิด Messaging API, Webhook, กลุ่ม LINE, ปัญหาที่พบบ่อย) ดู [`server/LINE-OA-GUIDE.md`](server/LINE-OA-GUIDE.md)
+
+สรุปสั้น:
+1. LINE OA Manager (manager.line.biz) → สร้าง OA → ตั้งค่า → **Messaging API** → เปิดใช้ (เลือก/สร้าง Provider)
+2. developers.line.biz/console → Channel ของ OA → แท็บ **Basic settings** → **Channel secret** → `LINE_CHANNEL_SECRET`
+3. แท็บ **Messaging API** → **Channel access token (long-lived)** → Issue → `LINE_CHANNEL_ACCESS_TOKEN`
+4. **Webhook URL** = `https://<โดเมนของคุณ>/api/line/webhook` (ต้องเป็น HTTPS ที่เข้าถึงจากอินเทอร์เน็ต) → Verify → เปิด **Use webhook**
+5. ใน LINE OA Manager ปิด **Auto-reply messages**
+6. เพิ่มเพื่อน OA แล้วพิมพ์ **`สมัคร 1234`** (ตาม `LINE_REGISTER_CODE`) หรือเชิญ OA เข้ากลุ่มแล้วพิมพ์ในกลุ่ม
 7. หน้าเว็บ → ตั้งค่า → **ส่งข้อความทดสอบ**
 
 **คำสั่งในแชท LINE:** `สมัคร <รหัส>` · `สถานะ` (ดูค่าปัจจุบัน + จำนวนโบลว์) · `ยกเลิก`
