@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>[เดโม] AquaGuard · ระบบตรวจวัดความขุ่นน้ำ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="mock.js"></script>
+  <script src="chart.umd.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- สภาพแวดล้อมรอบตัว (Spatial environment): ภูเขา–ทะเลสาบยามเย็น อยู่หลังหน้าต่างลอย -->
+  <div class="env" aria-hidden="true">
+    <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="eSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0e1f3d" /><stop offset=".45" stop-color="#2d4f7c" /><stop offset=".62" stop-color="#d58a6a" /><stop offset=".7" stop-color="#f2b98b" />
+        </linearGradient>
+        <linearGradient id="eLake" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3f6f8f" /><stop offset=".5" stop-color="#1f3d5c" /><stop offset="1" stop-color="#0b1a2e" />
+        </linearGradient>
+        <radialGradient id="eSun" cx=".62" cy=".64" r=".35">
+          <stop offset="0" stop-color="#ffd9a8" stop-opacity=".9" /><stop offset="1" stop-color="#ffd9a8" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="1600" height="1000" fill="url(#eSky)" />
+      <rect width="1600" height="1000" fill="url(#eSun)" />
+      <path d="M0 640 L180 520 L320 600 L520 430 L700 580 L860 470 L1040 600 L1220 450 L1400 570 L1600 500 V700 H0 Z" fill="#3b4f72" opacity=".75" />
+      <path d="M0 690 L220 590 L420 660 L640 560 L860 650 L1080 580 L1300 660 L1480 600 L1600 640 V720 H0 Z" fill="#23365a" />
+      <rect y="700" width="1600" height="300" fill="url(#eLake)" />
+      <g stroke="#ffd9a8" stroke-linecap="round" opacity=".45">
+        <path d="M900 730 h120" stroke-width="3" /><path d="M940 760 h80" stroke-width="2" /><path d="M960 790 h50" stroke-width="2" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- Ornament: แถบนำทางลอยด้านข้าง -->
+  <nav class="ornament" aria-label="ไปยังส่วนต่าง ๆ">
+    <a href="#secPlant" title="แผนผังการไหล"><svg viewBox="0 0 24 24"><path d="M12 2.5c-3.6 4.6-6.5 8.3-6.5 11.6a6.5 6.5 0 0 0 13 0c0-3.3-2.9-7-6.5-11.6Z"/></svg><span>แผนผัง</span></a>
+    <a href="#secNow" title="สถานะปัจจุบัน"><svg viewBox="0 0 24 24"><path d="M12 4a9 9 0 0 0-9 9h2.2A6.8 6.8 0 0 1 12 6.2V4Zm1 0v2.2A6.8 6.8 0 0 1 18.8 13H21a9 9 0 0 0-8-9Zm-.9 10.6 5-6.1-6.3 4.8a1.4 1.4 0 1 0 1.3 1.3Z"/></svg><span>สถานะ</span></a>
+    <a href="#secLive" title="กราฟเรียลไทม์"><svg viewBox="0 0 24 24"><path d="M3 17.5 8.5 12l3.5 3.5L19 8.5V12h2V5h-7v2h3.6L12 12.6 8.5 9.1 1.6 16.1 3 17.5Z"/></svg><span>เรียลไทม์</span></a>
+    <a href="#secStats" title="สถิติ"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10H4Zm6.5 0V4h3v16h-3ZM17 20v-7h3v7h-3Z"/></svg><span>สถิติ</span></a>
+    <a href="#secEvents" title="เหตุการณ์"><svg viewBox="0 0 24 24"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22Zm6.5-6V11a6.5 6.5 0 0 0-5-6.3V4a1.5 1.5 0 0 0-3 0v.7a6.5 6.5 0 0 0-5 6.3v5l-2 2v1h17v-1l-2-2Z"/></svg><span>เหตุการณ์</span></a>
+  </nav>
+
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.5c-3.6 4.6-6.5 8.3-6.5 11.6a6.5 6.5 0 0 0 13 0c0-3.3-2.9-7-6.5-11.6Z"/></svg>
+      </div>
+      <div>
+        <h1>AquaGuard</h1>
+        <p class="sub">ระบบตรวจวัดความขุ่นน้ำ &amp; โบลว์ดาวน์อัตโนมัติ</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span id="onlinePill" class="pill pill-muted"><i class="dot"></i><span>กำลังเชื่อมต่อ…</span></span>
+      <span id="lastSeen" class="muted small"></span>
+      <button id="btnSettings" class="btn btn-glass" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.5.1-1-.1-1 2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11l-.1 1 .1 1-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2.1-1.6Z"/></svg>
+        ตั้งค่า
+      </button>
+    </div>
+  </header>
+
+  <div id="alertBanner" class="banner glass" hidden></div>
+
+  <main class="grid">
+    <!-- แผนผังการไหลของน้ำผ่านเซ็นเซอร์ -->
+    <section id="secPlant" class="card glass span-12 plant-card">
+      <div class="card-head">
+        <h2>แผนผังการไหลของน้ำ</h2>
+        <div class="plant-chips">
+          <span class="chip" id="pcFlow"><i class="chip-dot"></i><span>น้ำกำลังไหล</span></span>
+          <span class="chip" id="pcValve"><i class="chip-dot"></i><span>วาล์วปิด</span></span>
+        </div>
+      </div>
+
+      <div class="plant-wrap">
+        <svg id="plant" class="plant" viewBox="0 0 1200 430" role="img" aria-labelledby="plantTitle plantDesc">
+          <title id="plantTitle">แผนผังการไหลของน้ำผ่านเซ็นเซอร์วัดความขุ่นและวาล์วโบลว์ดาวน์</title>
+          <desc id="plantDesc">น้ำไหลจากซ้ายผ่านเซ็นเซอร์วัดความขุ่น ไปยังท่อน้ำใช้งาน และแยกลงท่อโบลว์ทิ้งผ่านวาล์วโซลินอยด์</desc>
+          <defs>
+            <path id="pMain" d="M 40 200 H 1160" />
+            <path id="pBranch" d="M 800 200 V 330 H 1060 V 395" />
+            <linearGradient id="gPipe" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#5d7290" /><stop offset=".5" stop-color="#2a3a52" /><stop offset="1" stop-color="#4b5f7c" />
+            </linearGradient>
+            <linearGradient id="gBrass" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f1d58f" /><stop offset=".55" stop-color="#c59a45" /><stop offset="1" stop-color="#8e6a26" />
+            </linearGradient>
+            <linearGradient id="gCell" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="rgba(255,255,255,.28)" /><stop offset="1" stop-color="rgba(255,255,255,.06)" />
+            </linearGradient>
+            <linearGradient id="gBeam" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ff5d7a" stop-opacity=".95" /><stop offset="1" stop-color="#ff5d7a" stop-opacity="0" />
+            </linearGradient>
+            <filter id="fGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter>
+            <clipPath id="clipMain"><rect x="40" y="184" width="1120" height="32" rx="16" /></clipPath>
+          </defs>
+
+          <!-- ป้ายทางเข้า/ออก -->
+          <g class="p-label">
+            <text x="40" y="140">น้ำเข้า</text>
+            <path class="p-arrow" d="M 44 156 h 70 m -12 -8 l 12 8 l -12 8" />
+            <text x="1160" y="140" text-anchor="end">น้ำใช้งาน</text>
+            <path class="p-arrow" d="M 1086 156 h 70 m -12 -8 l 12 8 l -12 8" />
+          </g>
+
+          <!-- ท่อหลัก -->
+          <use href="#pMain" class="pipe-wall" />
+          <use href="#pMain" class="pipe-water" id="waterMain" />
+          <use href="#pMain" class="pipe-streak" />
+          <g id="partsMain" clip-path="url(#clipMain)"></g>
+          <use href="#pMain" class="pipe-shine" />
+
+          <!-- ท่อแยกโบลว์ทิ้ง -->
+          <use href="#pBranch" class="pipe-wall" />
+          <path class="pipe-water" id="waterBranchA" d="M 800 200 V 330 H 935" />
+          <path class="pipe-water branch-out" id="waterBranchB" d="M 935 330 H 1060 V 395" />
+          <use href="#pBranch" class="pipe-streak branch-streak" />
+          <g id="partsBranch" class="branch-out"></g>
+
+          <!-- ข้อต่อสามทาง -->
+          <rect x="772" y="172" width="56" height="56" rx="10" class="fitting" />
+
+          <!-- เซ็นเซอร์วัดความขุ่น (flow cell + probe) -->
+          <g id="sensor" class="sensor">
+            <rect x="330" y="160" width="180" height="80" rx="18" class="cell" />
+            <rect x="330" y="160" width="180" height="80" rx="18" fill="url(#gCell)" />
+            <g class="beam-g">
+              <rect x="408" y="150" width="24" height="86" rx="12" fill="url(#gBeam)" class="beam" />
+              <rect x="408" y="150" width="24" height="86" rx="12" fill="url(#gBeam)" class="beam" filter="url(#fGlow)" />
+            </g>
+            <rect x="396" y="86" width="48" height="74" rx="10" class="probe" />
+            <rect x="396" y="146" width="48" height="10" class="probe-band" />
+            <path d="M 420 86 C 420 60 470 64 470 40" class="cable" />
+            <circle cx="420" cy="104" r="6" class="probe-led" id="probeLed" />
+            <!-- ป้ายค่าที่อ่านได้ -->
+            <g transform="translate(500 18)">
+              <rect width="250" height="110" rx="20" class="badge" id="ntuBadge" />
+              <text x="20" y="34" class="b-label">เซ็นเซอร์ความขุ่น</text>
+              <text x="20" y="84" class="b-value" id="pNtu">--</text>
+              <text x="230" y="84" class="b-unit" text-anchor="end">NTU</text>
+            </g>
+            <text x="420" y="290" text-anchor="middle" class="p-status" id="pSensorTxt">—</text>
+          </g>
+
+          <!-- วาล์วโซลินอยด์ ½" -->
+          <g id="valveG" class="valve-g">
+            <rect x="905" y="304" width="60" height="52" rx="10" fill="url(#gBrass)" class="brass" />
+            <rect x="916" y="252" width="38" height="52" rx="8" class="coil" />
+            <rect x="922" y="242" width="26" height="12" rx="4" class="coil-cap" />
+            <circle cx="935" cy="278" r="7" class="coil-led" />
+            <text x="935" y="236" text-anchor="middle" class="p-small">12V</text>
+            <g transform="translate(978 236)">
+              <rect width="212" height="66" rx="16" class="badge" id="valveBadge" />
+              <text x="18" y="26" class="b-label">วาล์วโบลว์ ½″</text>
+              <text x="18" y="54" class="b-state" id="pValve">ปิด</text>
+            </g>
+          </g>
+
+          <!-- ท่อระบาย / หยดน้ำ -->
+          <g class="drain">
+            <path d="M 1030 400 h 60" class="grate" />
+            <g class="branch-out drops">
+              <circle cx="1052" cy="404" r="5" class="drop d1" />
+              <circle cx="1068" cy="404" r="4" class="drop d2" />
+              <circle cx="1060" cy="404" r="5" class="drop d3" />
+            </g>
+            <text x="1022" y="410" text-anchor="end" class="p-small">ท่อโบลว์ทิ้ง</text>
+          </g>
+          <text x="860" y="380" class="p-small" text-anchor="middle" id="pBranchTxt">น้ำนิ่ง (วาล์วปิด)</text>
+        </svg>
+      </div>
+
+      <div class="turb-scale">
+        <span class="small muted">ใส</span>
+        <div class="scale-bar"><i id="scaleThr" class="scale-thr"><b>มาตรฐาน</b></i><i id="scaleNow" class="scale-now"></i></div>
+        <span class="small muted">ขุ่นมาก</span>
+      </div>
+    </section>
+
+    <!-- ค่าความขุ่นปัจจุบัน -->
+    <section id="secNow" class="card glass span-4">
+      <div class="card-head"><h2>ความขุ่นปัจจุบัน</h2><span class="tag" id="ntuState">—</span></div>
+      <div class="gauge-wrap">
+        <svg class="gauge" viewBox="0 0 200 120" role="img" aria-labelledby="gaugeTitle">
+          <title id="gaugeTitle">มาตรวัดความขุ่นเทียบค่ามาตรฐาน</title>
+          <path class="g-track" d="M20 105 A80 80 0 0 1 180 105" />
+          <path id="gaugeFill" class="g-fill" d="M20 105 A80 80 0 0 1 180 105" pathLength="100" stroke-dasharray="0 100" />
+          <line id="gaugeMark" class="g-mark" x1="100" y1="18" x2="100" y2="34" />
+        </svg>
+        <div class="gauge-value">
+          <strong id="ntuValue">--</strong><span>NTU</span>
+        </div>
+      </div>
+      <div class="gauge-foot">
+        <span>0</span>
+        <span class="muted">มาตรฐาน ≤ <b id="thrLabel">--</b> NTU</span>
+        <span id="gaugeMax">--</span>
+      </div>
+      <div class="timers">
+        <div class="timer">
+          <div class="timer-label"><span>ขุ่นเกินต่อเนื่อง → เปิดวาล์ว</span><b id="aboveTxt">0/10 วิ</b></div>
+          <div class="bar"><i id="aboveBar" class="bar-fill warn"></i></div>
+        </div>
+        <div class="timer">
+          <div class="timer-label"><span>ปกติต่อเนื่อง → ปิดวาล์ว</span><b id="normalTxt">0/30 วิ</b></div>
+          <div class="bar"><i id="normalBar" class="bar-fill good"></i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- วาล์ว -->
+    <section class="card glass span-4">
+      <div class="card-head"><h2>วาล์วโซลินอยด์ ½″</h2><span class="tag" id="modeTag">อัตโนมัติ</span></div>
+      <div class="valve" id="valveBox" data-open="0">
+        <div class="pipe">
+          <div class="flow"></div>
+          <div class="valve-body"><div class="valve-gate"></div></div>
+        </div>
+        <div class="valve-text">
+          <strong id="valveState">—</strong>
+          <span id="valveSub" class="muted small">—</span>
+        </div>
+      </div>
+      <div class="mode-switch" role="group" aria-label="โหมดการทำงาน">
+        <button type="button" data-mode="auto">อัตโนมัติ</button>
+        <button type="button" data-mode="open">บังคับเปิด</button>
+        <button type="button" data-mode="close">บังคับปิด</button>
+      </div>
+      <p class="muted small center">การสั่งงานด้วยมือต้องใช้รหัสผู้ดูแล · บูตใหม่บอร์ดกลับเป็นอัตโนมัติ</p>
+    </section>
+
+    <!-- KPI การโบลว์ -->
+    <section class="card glass span-4 kpis">
+      <div class="card-head"><h2>จำนวนครั้งที่โบลว์น้ำออก</h2></div>
+      <div class="kpi-grid">
+        <div class="kpi"><span class="muted">วันนี้</span><strong id="kToday">-</strong><small id="kTodayT">-</small></div>
+        <div class="kpi"><span class="muted">เดือนนี้</span><strong id="kMonth">-</strong><small id="kMonthT">-</small></div>
+        <div class="kpi"><span class="muted">ปีนี้</span><strong id="kYear">-</strong><small id="kYearT">-</small></div>
+        <div class="kpi"><span class="muted">ทั้งหมด</span><strong id="kTotal">-</strong><small>ครั้ง</small></div>
+      </div>
+      <a class="link small" href="/api/export/blowdowns.csv">⬇ ดาวน์โหลดประวัติการโบลว์ (CSV)</a>
+    </section>
+
+    <!-- กราฟเรียลไทม์ -->
+    <section id="secLive" class="card glass span-8">
+      <div class="card-head">
+        <h2>ความขุ่นแบบเรียลไทม์</h2>
+        <div class="seg" id="rangeSeg" role="group" aria-label="ช่วงเวลา">
+          <button type="button" data-min="15">15 นาที</button>
+          <button type="button" data-min="60" class="active">1 ชม.</button>
+          <button type="button" data-min="360">6 ชม.</button>
+          <button type="button" data-min="1440">24 ชม.</button>
+        </div>
+      </div>
+      <div class="legend-row small">
+        <span><i class="key-line s1"></i>ความขุ่น (NTU)</span>
+        <span><i class="key-dash"></i>ค่ามาตรฐาน</span>
+        <span><i class="key-box open"></i>ช่วงวาล์วเปิด</span>
+      </div>
+      <div class="chart-box tall"><canvas id="chartLive" aria-label="กราฟความขุ่นแบบเรียลไทม์"></canvas></div>
+    </section>
+
+    <!-- ข้อมูลอุปกรณ์ -->
+    <section class="card glass span-4">
+      <div class="card-head"><h2>อุปกรณ์ &amp; การแจ้งเตือน</h2></div>
+      <dl class="info">
+        <div><dt>Device ID</dt><dd id="iDev">-</dd></div>
+        <div><dt>แรงดันเซ็นเซอร์</dt><dd id="iVolt">-</dd></div>
+        <div><dt>สัญญาณ Wi-Fi</dt><dd id="iRssi">-</dd></div>
+        <div><dt>ทำงานต่อเนื่อง</dt><dd id="iUp">-</dd></div>
+        <div><dt>เงื่อนไขเปิด / ปิด</dt><dd id="iDelay">-</dd></div>
+        <div><dt>ป้องกันเปิดค้าง</dt><dd id="iMax">-</dd></div>
+        <div><dt>LINE OA</dt><dd id="iLine">-</dd></div>
+        <div><dt>สรุปรายวันทาง LINE</dt><dd id="iSum">-</dd></div>
+      </dl>
+    </section>
+
+    <!-- รายวัน -->
+    <section id="secStats" class="card glass span-6">
+      <div class="card-head"><h2>โบลว์น้ำออกรายวัน</h2><span class="muted small">30 วันล่าสุด</span></div>
+      <div class="chart-box"><canvas id="chartDaily" aria-label="จำนวนครั้งที่โบลว์น้ำออกรายวัน"></canvas></div>
+    </section>
+
+    <!-- รายเดือน -->
+    <section class="card glass span-6">
+      <div class="card-head">
+        <h2>โบลว์น้ำออกรายเดือน</h2>
+        <select id="yearSel" class="select" aria-label="เลือกปี"></select>
+      </div>
+      <div class="chart-box"><canvas id="chartMonthly" aria-label="จำนวนครั้งที่โบลว์น้ำออกรายเดือน"></canvas></div>
+    </section>
+
+    <!-- สถิติน้ำขุ่นรายเดือน -->
+    <section class="card glass span-7">
+      <div class="card-head"><h2>สถิติความขุ่นรายเดือน</h2><span class="muted small" id="yearLbl"></span></div>
+      <div class="legend-row small">
+        <span><i class="key-line s1"></i>เฉลี่ย (NTU)</span>
+        <span><i class="key-line s2"></i>สูงสุด (NTU)</span>
+        <span><i class="key-dash"></i>ค่ามาตรฐาน</span>
+      </div>
+      <div class="chart-box"><canvas id="chartTurb" aria-label="ความขุ่นเฉลี่ยและสูงสุดรายเดือน"></canvas></div>
+    </section>
+
+    <section class="card glass span-5">
+      <div class="card-head"><h2>ตารางสรุปรายเดือน</h2></div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>เดือน</th><th class="num">โบลว์ (ครั้ง)</th><th class="num">เปิดรวม (นาที)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย / สูงสุด</th></tr></thead>
+          <tbody id="tblMonthly"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- รายปี -->
+    <section class="card glass span-5">
+      <div class="card-head"><h2>สรุปรายปี</h2></div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>ปี</th><th class="num">โบลว์ (ครั้ง)</th><th class="num">เปิดรวม (ชม.)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย NTU</th></tr></thead>
+          <tbody id="tblYearly"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- บันทึกเหตุการณ์ -->
+    <section id="secEvents" class="card glass span-7">
+      <div class="card-head"><h2>บันทึกเหตุการณ์ &amp; การแจ้งเตือน</h2></div>
+      <ul class="events" id="eventList"></ul>
+    </section>
+  </main>
+
+  <footer class="foot muted small">ESP32-WROOM-32 · Turbidity sensor 5V · Solenoid valve 12V · LINE OA</footer>
+
+  <!-- ตั้งค่า -->
+  <dialog id="dlgSettings" class="dialog glass">
+    <form method="dialog" id="formSettings">
+      <div class="card-head"><h2>ตั้งค่าระบบ</h2><button class="icon-btn" value="cancel" aria-label="ปิด">✕</button></div>
+
+      <fieldset>
+        <legend>เงื่อนไขการควบคุม</legend>
+        <label>ค่ามาตรฐานความขุ่น (NTU)<input type="number" name="threshold_ntu" step="0.1" min="0" max="3000" required /></label>
+        <div class="row2">
+          <label>ขุ่นเกินต่อเนื่อง (วินาที) → เปิด<input type="number" name="open_delay_s" min="1" max="3600" required /></label>
+          <label>ปกติต่อเนื่อง (วินาที) → ปิด<input type="number" name="close_delay_s" min="1" max="3600" required /></label>
+        </div>
+        <label>เปิดวาล์วนานสุด (วินาที, 0 = ไม่จำกัด)<input type="number" name="max_open_s" min="0" max="86400" required /></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>การแจ้งเตือน LINE OA</legend>
+        <label class="chk"><input type="checkbox" name="alert_on_open" /> แจ้งเมื่อเปิดวาล์ว (น้ำขุ่น)</label>
+        <label class="chk"><input type="checkbox" name="alert_on_close" /> แจ้งเมื่อปิดวาล์ว (น้ำกลับปกติ)</label>
+        <label class="chk"><input type="checkbox" name="alert_offline" /> แจ้งเมื่ออุปกรณ์ออฟไลน์</label>
+        <label>ส่งสรุปรายวันเวลา (ชั่วโมง 0–23, -1 = ปิด)<input type="number" name="daily_summary_hour" min="-1" max="23" required /></label>
+        <div class="recips" id="recipList"></div>
+        <button type="button" class="btn btn-glass" id="btnTestLine">ส่งข้อความทดสอบ</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>คาลิเบรตเซ็นเซอร์</legend>
+        <p class="muted small">จุ่มเซ็นเซอร์ในน้ำสะอาดรอให้ค่านิ่ง แล้วกดปุ่มเพื่อตั้งเป็นจุด 0 NTU · ค่าปัจจุบัน <b id="cleanV">-</b> V</p>
+        <button type="button" class="btn btn-glass" id="btnCalib">ตั้งค่าน้ำสะอาด = แรงดันปัจจุบัน</button>
+      </fieldset>
+
+      <p id="formMsg" class="small" role="status"></p>
+      <div class="actions">
+        <button class="btn btn-glass" value="cancel">ยกเลิก</button>
+        <button class="btn btn-primary" id="btnSave" value="default">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="tooltip" class="toast" role="status" hidden></div>
+</body>
+</html>
