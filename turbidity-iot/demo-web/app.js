@@ -37,6 +37,20 @@ function el(tag, attrs = {}, ...children) {
   for (const c of children) e.append(c instanceof Node ? c : document.createTextNode(c ?? ''));
   return e;
 }
+// ไอคอน SVG จาก sprite ใน index.html (Lucide)
+function icon(name, cls = 'ic') {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', cls); svg.setAttribute('aria-hidden', 'true');
+  const u = document.createElementNS(NS, 'use'); u.setAttribute('href', `#i-${name}`);
+  svg.append(u); return svg;
+}
+// ตัด emoji ตัวแรกที่เซิร์ฟเวอร์ใส่ไว้สำหรับ LINE ออก (หน้าเว็บใช้ไอคอน SVG แทน)
+const stripEmoji = (t) => String(t ?? '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, '');
+function setTag(node, iconName, text, cls) {
+  node.className = cls; node.replaceChildren(...(iconName ? [icon(iconName), text] : [text]));
+}
+
 function toast(msg) {
   const t = $('tooltip');
   t.textContent = msg; t.hidden = false;
@@ -259,7 +273,7 @@ function renderPlant(s) {
   show('partsMain', PARTS_MAIN); show('partsBranch', PARTS_BRANCH);
 
   $('pNtu').textContent = d.ntu == null || d.sensor_fault ? '--' : fmtNum(ntu, ntu >= 1000 ? 0 : 1);
-  $('pSensorTxt').textContent = d.sensor_fault ? '⚠ เซ็นเซอร์ผิดปกติ'
+  $('pSensorTxt').textContent = d.sensor_fault ? '✕ เซ็นเซอร์ผิดปกติ'
     : d.ntu == null ? 'รอข้อมูล…'
     : turbid ? `▲ ขุ่นเกินมาตรฐาน (${fmtNum(thr, 0)})` : `✓ อยู่ในมาตรฐาน (≤ ${fmtNum(thr, 0)})`;
   $('pValve').textContent = d.valve ? 'เปิด · โบลว์น้ำ' : 'ปิด';
@@ -315,10 +329,10 @@ function renderStatus(s) {
   void cx; void cy;
 
   const st = $('ntuState');
-  if (d.sensor_fault) { st.textContent = '⚠ เซ็นเซอร์ผิดปกติ'; st.className = 'tag critical'; }
-  else if (d.ntu == null) { st.textContent = '—'; st.className = 'tag'; }
-  else if (ntu > thr) { st.textContent = '▲ ขุ่นเกินมาตรฐาน'; st.className = 'tag warning'; }
-  else { st.textContent = '✓ อยู่ในเกณฑ์มาตรฐาน'; st.className = 'tag good'; }
+  if (d.sensor_fault) setTag(st, 'octagon-x', 'เซ็นเซอร์ผิดปกติ', 'tag critical');
+  else if (d.ntu == null) setTag(st, null, '—', 'tag');
+  else if (ntu > thr) setTag(st, 'triangle-alert', 'ขุ่นเกินมาตรฐาน', 'tag warning');
+  else setTag(st, 'check', 'อยู่ในเกณฑ์มาตรฐาน', 'tag good');
 
   // timers
   const above = Math.min(d.above_for_s || 0, cfg.open_delay_s), normal = Math.min(d.normal_for_s || 0, cfg.close_delay_s);
@@ -360,12 +374,14 @@ function renderStatus(s) {
 
   // Banner
   const b = $('alertBanner');
-  let msg = null, cls = '';
-  if (d.last_seen && !s.online) msg = `📴 อุปกรณ์ขาดการเชื่อมต่อตั้งแต่ ${fmtDateTime(d.last_seen)} — บอร์ดยังควบคุมวาล์วเองได้`;
-  else if (d.sensor_fault) msg = '⚠️ เซ็นเซอร์ความขุ่นผิดปกติ ระบบปิดวาล์วไว้ก่อน กรุณาตรวจสอบสายสัญญาณ';
-  else if (d.max_open_lock) { msg = '⛔ วาล์วเปิดนานเกินกำหนด ระบบตัดการทำงานชั่วคราว'; }
-  else if (cfg.mode !== 'auto') { msg = `🛠️ ระบบอยู่ในโหมด "${modeLabel}" — การควบคุมอัตโนมัติถูกพักไว้`; cls = 'warning'; }
-  b.hidden = !msg; b.className = `banner glass ${cls}`; if (msg) b.textContent = msg;
+  let msg = null, cls = '', ico = 'triangle-alert';
+  if (d.last_seen && !s.online) { msg = `อุปกรณ์ขาดการเชื่อมต่อตั้งแต่ ${fmtDateTime(d.last_seen)} — บอร์ดยังควบคุมวาล์วเองได้`; ico = 'wifi-off'; }
+  else if (d.sensor_fault) msg = 'เซ็นเซอร์ความขุ่นผิดปกติ ระบบปิดวาล์วไว้ก่อน กรุณาตรวจสอบสายสัญญาณ';
+  else if (d.max_open_lock) { msg = 'วาล์วเปิดนานเกินกำหนด ระบบตัดการทำงานชั่วคราว'; ico = 'octagon-x'; }
+  else if (cfg.mode !== 'auto') { msg = `ระบบอยู่ในโหมด "${modeLabel}" — การควบคุมอัตโนมัติถูกพักไว้`; cls = 'warning'; ico = 'wrench'; }
+  b.hidden = !msg; b.className = `banner glass ${cls}`;
+  if (msg && b.dataset.msg !== msg) { b.replaceChildren(icon(ico, 'ic ic-lg'), el('span', {}, msg)); b.dataset.msg = msg; }
+  if (!msg) delete b.dataset.msg;
 
   if (charts.live) {
     charts.live.options.plugins.threshold = { value: thr };
@@ -434,14 +450,14 @@ function renderYearly(rows) {
   }
 }
 
-const EV_ICON = { valve_open: '🚰', valve_close: '✅', offline: '📴', online: '📶', sensor_fault: '⚠️', sensor_ok: '✅', max_open: '⛔', daily_summary: '📊', mode: '🛠️', reboot: '🔄' };
+const EV_ICON = { valve_open: 'droplets', valve_close: 'circle-check-big', offline: 'wifi-off', online: 'wifi', sensor_fault: 'triangle-alert', sensor_ok: 'circle-check-big', max_open: 'octagon-x', daily_summary: 'chart-column', mode: 'wrench', reboot: 'rotate-cw' };
 function renderEvents(rows) {
   const ul = $('eventList'); ul.replaceChildren();
-  if (!rows.length) { ul.append(el('li', {}, el('span', { class: 'ev-icon' }, 'ℹ️'), el('span', { class: 'ev-msg muted' }, 'ยังไม่มีเหตุการณ์'), el('span'))); return; }
+  if (!rows.length) { ul.append(el('li', {}, el('span', { class: 'ev-icon' }, icon('info')), el('span', { class: 'ev-msg muted' }, 'ยังไม่มีเหตุการณ์'), el('span'))); return; }
   for (const r of rows) {
     const time = el('span', { class: 'ev-time' }, fmtDateTime(r.ts));
     if (r.line_sent) time.append(el('span', { class: 'ev-line' }, `LINE ✓ ${r.line_sent}`));
-    ul.append(el('li', { class: `ev-${r.level}` }, el('span', { class: 'ev-icon' }, EV_ICON[r.type] || '•'), el('span', { class: 'ev-msg' }, r.message), time));
+    ul.append(el('li', { class: `ev-${r.level}` }, el('span', { class: 'ev-icon' }, icon(EV_ICON[r.type] || 'info')), el('span', { class: 'ev-msg' }, stripEmoji(r.message)), time));
   }
 }
 
@@ -477,7 +493,7 @@ async function loadRecipients() {
     for (const r of rows) {
       const del = el('button', { type: 'button' }, 'ลบ');
       del.onclick = async () => { await adminCall(`/api/line/recipients/${encodeURIComponent(r.id)}`, { method: 'DELETE' }); loadRecipients(); };
-      box.append(el('div', { class: 'recip' }, el('span', {}, `${r.type === 'group' ? '👥' : '👤'} ${r.name || r.id.slice(0, 10) + '…'}${r.active ? '' : ' (ยกเลิกแล้ว)'}`), del));
+      box.append(el('div', { class: 'recip' }, el('span', { class: 'recip-name' }, icon(r.type === 'group' ? 'users' : 'user'), `${r.name || r.id.slice(0, 10) + '…'}${r.active ? '' : ' (ยกเลิกแล้ว)'}`), del));
     }
   } catch (e) { box.append(el('p', { class: 'muted small' }, e.message)); }
 }
