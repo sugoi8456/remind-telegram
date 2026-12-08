@@ -6,16 +6,21 @@
 
 ```
 turbidity-iot/
-├── firmware/turbidity_valve/   ← โค้ด Arduino สำหรับ ESP32
-│   ├── turbidity_valve.ino
-│   └── config.h                ← ตั้งค่า Wi-Fi, URL เซิร์ฟเวอร์, ขา, ค่ามาตรฐาน
-└── server/                     ← Node.js (Express + SQLite)
-    ├── server.js               ← API + LINE webhook + เสิร์ฟหน้าเว็บ
-    ├── src/                    ← db, service (สถิติ/แจ้งเตือน), line, monitor
-    ├── public/                 ← หน้าเว็บแดชบอร์ด (index.html, style.css, app.js)
-    └── tools/                  ← simulate.js (จำลองบอร์ด), seed-demo.js (ข้อมูลตัวอย่าง)
+├── 00-READ-ME-FIRST.txt        ← สรุปโครงสร้างและวิธีเริ่มใช้งาน
+├── firmware/                   ← [1] โค้ด Arduino สำหรับ ESP32
+│   ├── ARDUINO-IDE-GUIDE.md    ← คู่มือลงโค้ดด้วย Arduino IDE ทีละขั้น
+│   └── turbidity_valve/
+│       ├── turbidity_valve.ino
+│       └── config.h            ← ตั้งค่า Wi-Fi, URL เซิร์ฟเวอร์, ขา, ค่ามาตรฐาน
+├── server/                     ← [2] Node.js (Express + SQLite)
+│   ├── server.js               ← API + LINE webhook + เสิร์ฟหน้าเว็บ
+│   ├── src/                    ← db, service (สถิติ/แจ้งเตือน), line, monitor
+│   ├── public/                 ← หน้าเว็บแดชบอร์ด (index.html, style.css, app.js)
+│   └── tools/                  ← simulate.js (จำลองบอร์ด), seed-demo.js (ข้อมูลตัวอย่าง)
+└── demo-web/                   ← [3] หน้าเว็บตัวอย่างเปิดได้ทันที (ข้อมูลจำลอง ไม่ต้องมีเซิร์ฟเวอร์)
+    ├── index.html …            ← แบบแยกไฟล์
+    └── aquaguard-demo.html     ← แบบไฟล์เดียว
 ```
-
 ---
 
 ## 1. หลักการทำงาน
@@ -98,6 +103,8 @@ GPIO26 ─────────────► Relay IN   (จัมเปอ
    - `SERVER_URL` (IP เครื่องที่รันเซิร์ฟเวอร์ หรือ URL ที่ deploy)
    - `DEVICE_KEY` ต้องตรงกับไฟล์ `.env` ของเซิร์ฟเวอร์
 4. Board: **ESP32 Dev Module** → Upload → เปิด Serial Monitor 115200 จะเห็นค่า `V=… NTU=… valve=…`
+
+รายละเอียดทีละขั้น (ไดรเวอร์ USB, ตั้งค่าบอร์ด, ปุ่ม BOOT, การทดสอบ, ปัญหาที่พบบ่อย) ดู [`firmware/ARDUINO-IDE-GUIDE.md`](firmware/ARDUINO-IDE-GUIDE.md)
 
 **LED บนบอร์ด (GPIO2):** ติดค้าง = วาล์วเปิด · กะพริบเร็ว = เซ็นเซอร์ผิดปกติ
 

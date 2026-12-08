@@ -1,0 +1,88 @@
+# คู่มือลงโค้ด ESP32-WROOM-32 ด้วย Arduino IDE
+
+> ⚠️ เฟิร์มแวร์นี้ยังไม่ได้ทดสอบคอมไพล์และยังไม่ได้ลองกับบอร์ดจริง หากพบ error ให้คัดลอกข้อความ error มาเพื่อแก้ไข
+
+## 1. เตรียมโปรแกรม (ครั้งแรกครั้งเดียว)
+
+1. ติดตั้ง **Arduino IDE 2.x** จาก arduino.cc
+2. ติดตั้งไดรเวอร์ USB ตามชิปบนบอร์ด (ดูชิปใกล้ช่อง USB)
+   - **CP2102** → ไดรเวอร์ CP210x (Silicon Labs)
+   - **CH340** → ไดรเวอร์ CH340 (WCH)
+   - เสียบสายแล้วต้องเห็นพอร์ต COM ใหม่ (Windows: Device Manager / Mac: `/dev/cu.*`) — ใช้สาย USB ที่ส่งข้อมูลได้ ไม่ใช่สายชาร์จอย่างเดียว
+3. เพิ่มบอร์ด ESP32
+   - **File → Preferences** → *Additional boards manager URLs* ใส่
+     `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+   - **Tools → Board → Boards Manager** → ค้นหา `esp32` → ติดตั้ง **esp32 by Espressif Systems** (รองรับ v2.x และ v3.x)
+4. ติดตั้งไลบรารี: **Tools → Manage Libraries** → `ArduinoJson` ของ **Benoit Blanchon เวอร์ชัน 7.x**
+   (`WiFi`, `HTTPClient`, `Preferences` มากับบอร์ด ESP32 แล้ว)
+
+## 2. เปิดโปรเจกต์
+
+**File → Open** → `firmware/turbidity_valve/turbidity_valve.ino`
+ไฟล์ `config.h` ต้องอยู่ในโฟลเดอร์เดียวกัน และชื่อโฟลเดอร์ต้องเป็น `turbidity_valve` ตรงกับชื่อไฟล์ .ino
+จะเห็น 2 แท็บ: `turbidity_valve.ino` และ `config.h`
+
+## 3. แก้ `config.h` ก่อนอัปโหลด
+
+```cpp
+#define WIFI_SSID      "ชื่อ Wi-Fi"
+#define WIFI_PASSWORD  "รหัส Wi-Fi"
+#define SERVER_URL     "http://192.168.1.50:3000"   // IP เครื่องที่รัน server
+#define DEVICE_ID      "esp32-turbidity-01"
+#define DEVICE_KEY     "change-me-device-key"       // ต้องตรงกับ DEVICE_KEY ใน server/.env
+#define RELAY_ACTIVE_HIGH true                      // จัมเปอร์รีเลย์ H = true, L = false
+#define DIVIDER_RATIO  1.5f                         // R1 10k + R2 20k → (10+20)/20
+```
+
+- ESP32 ใช้ได้เฉพาะ Wi-Fi **2.4 GHz**
+- `SERVER_URL` ห้ามใช้ `localhost` — ใช้ IP วงแลนของคอมที่รันเซิร์ฟเวอร์ (Windows: `ipconfig`) และเปิดพอร์ต 3000 ใน Firewall
+- ถ้าเซิร์ฟเวอร์เป็น `https://` โค้ดยังไม่ได้ทดสอบกับ HTTPS อาจต้องแก้เพิ่ม — แนะนำลอง `http://` ในวงแลนก่อน
+- `DEVICE_KEY` ไม่ตรง หรือใน `.env` เว้นว่าง → เซิร์ฟเวอร์ไม่รับข้อมูล
+
+## 4. ตั้งค่าบอร์ดและอัปโหลด
+
+| เมนู Tools | ค่า |
+|---|---|
+| Board | **ESP32 Dev Module** |
+| Port | พอร์ต COM ของบอร์ด |
+| Upload Speed | 921600 (ถ้าพลาดลด 115200) |
+| Flash Size | 4MB |
+| Partition Scheme | Default 4MB with spiffs |
+
+กด **Verify (✓)** → **Upload (→)**
+ถ้าค้างที่ `Connecting........___` ให้ **กดปุ่ม BOOT ค้าง** จนเห็น `Writing at 0x...` แล้วปล่อย เสร็จแล้วกด **EN** เพื่อรีสตาร์ท
+
+## 5. ตรวจผลใน Serial Monitor (115200)
+
+```
+=== Turbidity Blowdown Controller ===
+threshold=100.0 NTU, open after 10s, close after 30s
+[wifi] connecting...
+V=3.912 NTU=45.3 valve=CLOSED  above=0s normal=12s
+```
+
+- `[http] telemetry failed: -1` → ต่อเซิร์ฟเวอร์ไม่ได้ (ตรวจ IP / Firewall / Wi-Fi วงเดียวกัน)
+- `[http] telemetry failed: 401` → `DEVICE_KEY` ไม่ตรง
+- `[config] thr=...` → รับค่าตั้งจากหน้าเว็บสำเร็จ
+- LED บนบอร์ด (GPIO2): ติดค้าง = วาล์วเปิด · กะพริบเร็ว = เซ็นเซอร์ผิดปกติ
+
+## 6. ลำดับทดสอบที่แนะนำ
+
+1. ยังไม่ต่อ 12V/วาล์ว — เสียบ USB อย่างเดียว ดู Serial Monitor
+2. ต่อเซ็นเซอร์ผ่าน **วงจรแบ่งแรงดัน** (ห้ามต่อตรงเข้า GPIO34 — เซ็นเซอร์ให้ถึง 4.5V) → เอานิ้วบังหัวเซ็นเซอร์ NTU ต้องขึ้น ถ้าเกิน 10 วินาที รีเลย์ต้องคลิกและไฟติด เอานิ้วออก 30 วินาที รีเลย์ต้องตัด
+3. ถ้ารีเลย์ทำงานกลับด้าน สลับ `RELAY_ACTIVE_HIGH` หรือย้ายจัมเปอร์
+4. ค่อยต่อ 12V + วาล์ว พร้อมไดโอด 1N4007 คร่อมขั้ววาล์ว (ดูแผนภาพใน README หัวข้อ 2)
+5. คาลิเบรต: จุ่มเซ็นเซอร์ในน้ำสะอาด รอค่านิ่ง → หน้าเว็บ → ตั้งค่า → *ตั้งค่าน้ำสะอาด = แรงดันปัจจุบัน*
+
+## 7. ปัญหาที่พบบ่อย
+
+| อาการ | สาเหตุ / วิธีแก้ |
+|---|---|
+| ไม่เห็นพอร์ต COM | ยังไม่ลงไดรเวอร์ หรือสาย USB เป็นแบบชาร์จอย่างเดียว |
+| `ArduinoJson.h: No such file` | ยังไม่ติดตั้งไลบรารี ArduinoJson |
+| error เกี่ยวกับ `JsonDocument` | ArduinoJson เป็น v6 → อัปเดตเป็น v7 |
+| บอร์ดรีเซ็ตตอนวาล์วทำงาน | ใส่ไดโอดคร่อมวาล์ว + ตัวเก็บประจุ 100µF ใกล้ ESP32 แยกสาย 12V ห่างสายเซ็นเซอร์ |
+| เซ็นเซอร์ผิดปกติ / NTU 3000 | สายหลุด หรือวงจรแบ่งแรงดันต่อผิด (แรงดัน < 0.3V ระบบถือว่าเสียและปิดวาล์ว) |
+| ต่อ Wi-Fi ไม่ได้ | ใช้ 5 GHz อยู่ หรือชื่อ/รหัสผิด |
+
+บอร์ดควบคุมวาล์วเองทั้งหมด — Wi-Fi หรือเซิร์ฟเวอร์ล่ม วาล์วยังทำงานตามความขุ่น เหตุการณ์ที่ส่งไม่ทันจะส่งตามเมื่อกลับมาออนไลน์ ค่าตั้งจากเว็บถูกจำไว้ในบอร์ด (ปิด-เปิดไฟไม่หาย)

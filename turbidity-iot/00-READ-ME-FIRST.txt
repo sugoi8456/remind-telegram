@@ -1,0 +1,30 @@
+AquaGuard - ระบบตรวจวัดความขุ่นน้ำ & โบลว์ดาวน์อัตโนมัติ
+===========================================================
+
+โปรเจกต์แยกเป็น 3 ระบบ ดังนี้
+
+[1] firmware/  - โค้ดสำหรับบอร์ด ESP32-WROOM-32 (Arduino IDE)
+    turbidity_valve/turbidity_valve.ino   โปรแกรมหลัก (อ่านเซ็นเซอร์ + คุมวาล์ว + ส่งข้อมูล)
+    turbidity_valve/config.h              ตั้งค่า Wi-Fi, URL เซิร์ฟเวอร์, ขา, ค่ามาตรฐาน
+    ARDUINO-IDE-GUIDE.md                  คู่มือลงโค้ดทีละขั้น
+    -> ใช้งาน: เปิด .ino ใน Arduino IDE แก้ config.h แล้ว Upload
+
+[2] server/    - เซิร์ฟเวอร์ Node.js + หน้าเว็บแดชบอร์ด + LINE OA
+    server.js, src/        API, ฐานข้อมูล SQLite, สถิติ, ส่งแจ้งเตือน LINE
+    public/                หน้าเว็บแดชบอร์ด (index.html, style.css, app.js)
+    tools/simulate.js      จำลองบอร์ด ESP32 (ทดสอบโดยไม่มีฮาร์ดแวร์)
+    tools/seed-demo.js     ใส่สถิติตัวอย่าง (ห้ามใช้บนระบบจริง)
+    .env.example           ตัวอย่างค่าตั้ง -> คัดลอกเป็น .env แล้วแก้
+    -> ใช้งาน: ติดตั้ง Node.js 18+ แล้วในโฟลเดอร์ server รัน
+         npm install
+         copy .env.example .env      (Mac/Linux: cp .env.example .env)
+         npm start                    แล้วเปิด http://localhost:3000
+
+[3] demo-web/  - หน้าเว็บตัวอย่างแบบเปิดได้ทันที (ไม่ต้องมีเซิร์ฟเวอร์/บอร์ด ใช้ข้อมูลจำลอง)
+    index.html + style.css + app.js + mock.js + chart.umd.js   แบบแยกไฟล์ -> ดับเบิลคลิก index.html
+    aquaguard-demo.html                                        แบบไฟล์เดียว -> ดับเบิลคลิกเปิดได้เลย
+
+README.md            คู่มือฉบับเต็ม: การต่อวงจร, ติดตั้ง, ตั้งค่า LINE OA, API
+dashboard-preview.png ภาพตัวอย่างหน้าแดชบอร์ด
+
+ลำดับที่แนะนำ: ดู demo-web -> ตั้ง server -> ลงโค้ดบอร์ด (firmware) -> ตั้ง LINE OA
