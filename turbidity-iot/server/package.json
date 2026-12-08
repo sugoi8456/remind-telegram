@@ -1,13 +1,14 @@
 {
   "name": "turbidity-iot-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "IoT server + LINE OA alerts + spatial UI dashboard for ESP32 turbidity blowdown controller",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "simulate": "node tools/simulate.js"
+    "simulate": "node tools/simulate.js",
+    "test": "node --test test/server.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.3.0",

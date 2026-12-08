@@ -10,6 +10,9 @@
 // ---------- เซิร์ฟเวอร์ (Node.js ในโฟลเดอร์ server/) ----------
 // ตัวอย่าง: "http://192.168.1.50:3000"  หรือ  "https://your-app.onrender.com"
 #define SERVER_URL       "http://192.168.1.50:3000"
+// ถ้า SERVER_URL เป็น https:// บอร์ดจะเข้ารหัสการเชื่อมต่อให้อัตโนมัติ แต่ "ไม่ตรวจใบรับรอง"
+// ต้องการตรวจใบรับรองด้วย ให้เอาเครื่องหมาย // ออกแล้ววาง Root CA (PEM) ของเว็บไซต์:
+// #define SERVER_ROOT_CA "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n"
 #define DEVICE_ID        "esp32-turbidity-01"
 #define DEVICE_KEY       "change-me-device-key"   // ต้องตรงกับ DEVICE_KEY ใน .env ของ server
 

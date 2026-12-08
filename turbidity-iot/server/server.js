@@ -7,9 +7,18 @@ const db = require('./src/db');
 const svc = require('./src/service');
 const line = require('./src/line');
 const monitor = require('./src/monitor');
-const { keys } = require('./src/time');
+const { keys, OFFSET_MS } = require('./src/time');
 
 const app = express();
+app.disable('x-powered-by');
+// เชื่อ X-Forwarded-For เฉพาะจาก tunnel/reverse proxy ที่รันบนเครื่องเดียวกัน (ngrok, cloudflared, nginx)
+app.set('trust proxy', 'loopback');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
 
 // ---------------------------------------------------------------
 //  LINE webhook — ต้องใช้ raw body เพื่อตรวจลายเซ็น (วางก่อน express.json)
@@ -79,6 +88,9 @@ function safeEqual(a, b) {
 
 app.post('/api/device/telemetry', (req, res) => {
   if (!process.env.DEVICE_KEY || !safeEqual(req.get('X-Device-Key'), process.env.DEVICE_KEY)) return res.sendStatus(401);
+  const b = req.body || {};
+  if (!Number.isInteger(b.boot_id) || b.boot_id < 0) return res.status(400).json({ error: 'boot_id ไม่ถูกต้อง' });
+  if (b.events != null && !Array.isArray(b.events)) return res.status(400).json({ error: 'events ต้องเป็น array' });
   try {
     res.json(svc.ingest(req.body || {}));
   } catch (err) {
@@ -90,11 +102,30 @@ app.post('/api/device/telemetry', (req, res) => {
 // ---------------------------------------------------------------
 //  Dashboard API (อ่านได้ทุกคน, แก้ไขต้องใช้รหัสผู้ดูแล)
 // ---------------------------------------------------------------
+// จำกัดการเดารหัส: ผิดเกิน 10 ครั้งใน 10 นาที (ต่อ IP) → ล็อก 10 นาที
+const authFails = new Map();
+const FAIL_LIMIT = 10, FAIL_WINDOW_MS = 10 * 60 * 1000;
 function requireAdmin(req, res, next) {
   const pw = process.env.ADMIN_PASSWORD;
-  if (!pw || safeEqual(req.get('X-Admin-Password'), pw)) return next();
+  if (!pw) return res.status(403).json({ error: 'ยังไม่ได้ตั้ง ADMIN_PASSWORD ในไฟล์ .env — ปิดการแก้ไขไว้เพื่อความปลอดภัย' });
+  const ip = req.ip || 'unknown';
+  const now = Date.now();
+  const rec = authFails.get(ip);
+  if (rec && now - rec.first > FAIL_WINDOW_MS) authFails.delete(ip);
+  const cur = authFails.get(ip);
+  if (cur && cur.n >= FAIL_LIMIT) {
+    return res.status(429).json({ error: 'ใส่รหัสผิดหลายครั้ง กรุณารอ 10 นาที' });
+  }
+  if (safeEqual(req.get('X-Admin-Password'), pw)) return next();
+  if (req.get('X-Admin-Password')) {
+    if (cur) cur.n++; else authFails.set(ip, { n: 1, first: now });
+  }
   res.status(401).json({ error: 'รหัสผู้ดูแลไม่ถูกต้อง' });
 }
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, r] of authFails) if (now - r.first > FAIL_WINDOW_MS) authFails.delete(ip);
+}, 60000).unref();
 
 app.get('/api/status', (req, res) => {
   const st = svc.getState();
@@ -141,10 +172,13 @@ app.get('/api/blowdowns', (req, res) => {
 app.get('/api/export/blowdowns.csv', (req, res) => {
   const rows = db.prepare('SELECT * FROM blowdowns ORDER BY start_ts').all();
   const iso = (t) => (t ? new Date(t).toISOString() : '');
-  const lines = ['id,start_utc,end_utc,duration_s,start_ntu,peak_ntu,end_ntu,reason,close_reason,day'];
+  // เวลาท้องถิ่น (ตาม TZ_OFFSET_MINUTES) รูปแบบ YYYY-MM-DD HH:mm:ss เปิดใน Excel ได้ตรง
+  const local = (t) => (t ? new Date(t + OFFSET_MS).toISOString().slice(0, 19).replace('T', ' ') : '');
+  const lines = ['id,start_local,end_local,duration_s,start_ntu,peak_ntu,end_ntu,reason,close_reason,day,start_utc,end_utc'];
   for (const r of rows) {
-    lines.push([r.id, iso(r.start_ts), iso(r.end_ts), r.duration_s ?? '', r.start_ntu ?? '', r.peak_ntu ?? '',
-      r.end_ntu ?? '', r.reason ?? '', r.close_reason ?? '', r.day_key].join(','));
+    lines.push([r.id, local(r.start_ts), local(r.end_ts), r.duration_s != null ? r.duration_s.toFixed(1) : '',
+      r.start_ntu ?? '', r.peak_ntu ?? '', r.end_ntu ?? '', r.reason ?? '', r.close_reason ?? '', r.day_key,
+      iso(r.start_ts), iso(r.end_ts)].join(','));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="blowdowns.csv"');
@@ -185,7 +219,10 @@ app.put('/api/config', requireAdmin, (req, res) => {
 // คาลิเบรต: ใช้แรงดันปัจจุบันเป็นค่า "น้ำสะอาด" (จุ่มเซ็นเซอร์ในน้ำสะอาดก่อนกด)
 app.post('/api/calibrate', requireAdmin, (req, res) => {
   const st = svc.getState();
-  if (!st.voltage || st.voltage < 2.5) return res.status(400).json({ error: 'แรงดันเซ็นเซอร์ต่ำผิดปกติ ตรวจสอบการต่อสาย' });
+  const offlineMs = (parseInt(process.env.OFFLINE_AFTER_SECONDS || '60', 10)) * 1000;
+  if (!st.last_seen || Date.now() - st.last_seen > offlineMs) return res.status(400).json({ error: 'อุปกรณ์ออฟไลน์ — คาลิเบรตได้เมื่อบอร์ดออนไลน์เท่านั้น' });
+  if (st.sensor_fault) return res.status(400).json({ error: 'เซ็นเซอร์ผิดปกติ ตรวจสอบการต่อสายก่อนคาลิเบรต' });
+  if (!st.voltage || st.voltage < 2.5 || st.voltage > 5) return res.status(400).json({ error: 'แรงดันเซ็นเซอร์ผิดปกติ (ต้องอยู่ระหว่าง 2.5–5 V) ตรวจสอบการต่อสาย' });
   db.prepare('UPDATE config SET clean_voltage = ? WHERE id = 1').run(st.voltage);
   res.json({ clean_voltage: st.voltage });
 });
@@ -201,8 +238,12 @@ app.delete('/api/line/recipients/:id', requireAdmin, (req, res) => {
 
 app.post('/api/line/test', requireAdmin, async (req, res) => {
   if (!line.enabled()) return res.status(400).json({ error: 'ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN' });
-  const n = await line.broadcast('🔔 ทดสอบการแจ้งเตือนจากระบบตรวจวัดความขุ่นน้ำ');
-  res.json({ sent: n });
+  try {
+    const n = await line.broadcast('🔔 ทดสอบการแจ้งเตือนจากระบบตรวจวัดความขุ่นน้ำ');
+    res.json({ sent: n });
+  } catch (err) {
+    res.status(502).json({ error: `ส่งไม่สำเร็จ: ${err.message}` });
+  }
 });
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -210,10 +251,33 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.get('/vendor/chart.umd.js', (req, res) => res.sendFile(path.join(__dirname, 'node_modules', 'chart.js', 'dist', 'chart.umd.js')));
 app.use(express.static(path.join(__dirname, 'public')));
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Turbidity IoT server: http://localhost:${PORT}`);
-  if (!process.env.DEVICE_KEY) console.warn('⚠️  ยังไม่ได้ตั้ง DEVICE_KEY — ESP32 จะส่งข้อมูลไม่ได้');
-  if (!line.enabled()) console.warn('ℹ️  ยังไม่ได้ตั้งค่า LINE OA — การแจ้งเตือนจะแสดงเฉพาะบนเว็บ');
+// ข้อผิดพลาดที่ไม่คาดคิด → ตอบ JSON แทนหน้า HTML
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON ไม่ถูกต้อง' });
+  console.error('[error]', err);
+  res.status(500).json({ error: 'เกิดข้อผิดพลาดในเซิร์ฟเวอร์' });
 });
-monitor.start();
+
+function checkEnv() {
+  const warn = (m) => console.warn(`⚠️  ${m}`);
+  const k = process.env.DEVICE_KEY || '';
+  if (!k) warn('ยังไม่ได้ตั้ง DEVICE_KEY — ESP32 จะส่งข้อมูลไม่ได้');
+  else if (k === 'change-me-device-key' || k.length < 12) warn('DEVICE_KEY ยังเป็นค่าตัวอย่างหรือสั้นเกินไป — ควรเปลี่ยนเป็นรหัสสุ่มยาว ≥ 12 ตัว (แก้ทั้ง .env และ config.h)');
+  const pw = process.env.ADMIN_PASSWORD || '';
+  if (!pw) warn('ยังไม่ได้ตั้ง ADMIN_PASSWORD — ปิดการแก้ไขค่าตั้ง/สั่งวาล์วจากเว็บไว้');
+  else if (pw === 'change-me-admin' || pw.length < 8) warn('ADMIN_PASSWORD ยังเป็นค่าตัวอย่างหรือสั้นเกินไป — ควรเปลี่ยนก่อนใช้งานจริง');
+  if (!line.enabled()) console.warn('ℹ️  ยังไม่ได้ตั้งค่า LINE OA — การแจ้งเตือนจะแสดงเฉพาะบนเว็บ');
+  else if (!process.env.LINE_CHANNEL_SECRET) warn('มี LINE_CHANNEL_ACCESS_TOKEN แต่ไม่มี LINE_CHANNEL_SECRET — webhook (คำสั่ง "สมัคร") จะใช้ไม่ได้');
+}
+
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, () => {
+    console.log(`AquaGuard server: http://localhost:${PORT}`);
+    checkEnv();
+  });
+  monitor.start();
+}
+
+module.exports = app;

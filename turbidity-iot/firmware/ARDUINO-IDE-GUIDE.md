@@ -1,6 +1,7 @@
 # คู่มือลงโค้ด ESP32-WROOM-32 ด้วย Arduino IDE
 
-> ⚠️ เฟิร์มแวร์นี้ยังไม่ได้ทดสอบคอมไพล์และยังไม่ได้ลองกับบอร์ดจริง หากพบ error ให้คัดลอกข้อความ error มาเพื่อแก้ไข
+> ✅ ตรรกะควบคุมและโค้ด `.ino` ทั้งไฟล์ผ่านการคอมไพล์/ทดสอบบนคอมพิวเตอร์แล้ว (ArduinoJson v7 ตัวจริง + ESP32 API จำลอง — ดู `firmware/test/`)
+> ⚠️ ยังไม่ได้คอมไพล์ด้วย Arduino IDE จริงและยังไม่ได้ลองกับบอร์ดจริง หากพบ error ให้คัดลอกข้อความ error มาเพื่อแก้ไข
 
 ## 1. เตรียมโปรแกรม (ครั้งแรกครั้งเดียว)
 
@@ -20,7 +21,7 @@
 
 **File → Open** → `firmware/turbidity_valve/turbidity_valve.ino`
 ไฟล์ `config.h` ต้องอยู่ในโฟลเดอร์เดียวกัน และชื่อโฟลเดอร์ต้องเป็น `turbidity_valve` ตรงกับชื่อไฟล์ .ino
-จะเห็น 2 แท็บ: `turbidity_valve.ino` และ `config.h`
+จะเห็น 3 แท็บ: `turbidity_valve.ino`, `config.h` และ `controller.h` (ตรรกะเปิด/ปิดวาล์ว — ไม่ต้องแก้)
 
 ## 3. แก้ `config.h` ก่อนอัปโหลด
 
@@ -36,7 +37,7 @@
 
 - ESP32 ใช้ได้เฉพาะ Wi-Fi **2.4 GHz**
 - `SERVER_URL` ห้ามใช้ `localhost` — ใช้ IP วงแลนของคอมที่รันเซิร์ฟเวอร์ (Windows: `ipconfig`) และเปิดพอร์ต 3000 ใน Firewall
-- ถ้าเซิร์ฟเวอร์เป็น `https://` โค้ดยังไม่ได้ทดสอบกับ HTTPS อาจต้องแก้เพิ่ม — แนะนำลอง `http://` ในวงแลนก่อน
+- ถ้าเซิร์ฟเวอร์เป็น `https://` บอร์ดจะเข้ารหัสให้อัตโนมัติ (ค่าเริ่มต้นไม่ตรวจใบรับรอง — ถ้าต้องการตรวจ ให้ใส่ `SERVER_ROOT_CA` ใน `config.h`)
 - `DEVICE_KEY` ไม่ตรง หรือใน `.env` เว้นว่าง → เซิร์ฟเวอร์ไม่รับข้อมูล
 
 ## 4. ตั้งค่าบอร์ดและอัปโหลด
@@ -55,14 +56,15 @@
 ## 5. ตรวจผลใน Serial Monitor (115200)
 
 ```
-=== Turbidity Blowdown Controller ===
-threshold=100.0 NTU, open after 10s, close after 30s
-[wifi] connecting...
-V=3.912 NTU=45.3 valve=CLOSED  above=0s normal=12s
+=== AquaGuard Turbidity Blowdown Controller v1.1.0 ===
+threshold=100.0 NTU, open after 10s, close after 30s, max open 900s
+[wifi] connecting to "MyWiFi"...
+[wifi] connected, IP 192.168.1.77, RSSI -58 dBm
+V=4.185 NTU=42.1 valve=CLOSED above=0s normal=12s
 ```
 
 - `[http] telemetry failed: -1` → ต่อเซิร์ฟเวอร์ไม่ได้ (ตรวจ IP / Firewall / Wi-Fi วงเดียวกัน)
-- `[http] telemetry failed: 401` → `DEVICE_KEY` ไม่ตรง
+- `[http] 401 - DEVICE_KEY ไม่ตรง...` → `DEVICE_KEY` ไม่ตรงกับ `.env`
 - `[config] thr=...` → รับค่าตั้งจากหน้าเว็บสำเร็จ
 - LED บนบอร์ด (GPIO2): ติดค้าง = วาล์วเปิด · กะพริบเร็ว = เซ็นเซอร์ผิดปกติ
 

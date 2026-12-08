@@ -1,0 +1,152 @@
+// คอมไพล์ turbidity_valve.ino ทั้งไฟล์กับ API จำลองของ ESP32 + ArduinoJson ตัวจริง
+// แล้วเดินระบบจำลอง: เซ็นเซอร์ → รีเลย์ → ส่งข้อมูลเข้าเซิร์ฟเวอร์จำลอง → รับค่าตั้ง/ack
+//   g++ -std=c++17 -Wall -Wextra -Istubs -Ivendor -I../turbidity_valve test_firmware.cpp -o test_firmware && ./test_firmware
+#define ARDUINOJSON_ENABLE_ARDUINO_STRING 1
+#include <Arduino.h>
+#include <functional>
+
+namespace sim {
+uint32_t now_ms = 1;
+std::map<int, int> pin_level, pin_mode;
+std::vector<std::pair<int, int>> writes;
+uint32_t adc_mv = 0;
+bool quiet = true;
+std::map<std::string, double> nvs;
+bool last_secure = false;
+std::function<int(const std::string&, const std::string&, const std::string&, std::string&)> server;
+}
+HardwareSerial Serial;
+#include <WiFi.h>
+WiFiClass WiFi;
+
+#include "../turbidity_valve/turbidity_valve.ino"
+
+static int fails = 0, checks = 0;
+#define CHECK(cond, msg) do { checks++; if (!(cond)) { fails++; std::printf("  FAIL: %s (line %d)\n", msg, __LINE__); } } while (0)
+
+// แรงดันที่ขาเซ็นเซอร์ → มิลลิโวลต์ที่ขา ADC (ผ่านวงจรแบ่งแรงดัน)
+static uint32_t mvFor(float sensorV) { return (uint32_t)(sensorV / DIVIDER_RATIO * 1000.0f + 0.5f); }
+static void runSeconds(double sec) {
+  uint32_t end = sim::now_ms + (uint32_t)(sec * 1000);
+  while ((int32_t)(sim::now_ms - end) < 0) loop();     // loop() มี delay(5) → เวลาเดิน
+}
+static bool relayOn() { return sim::pin_level[PIN_RELAY] == (RELAY_ACTIVE_HIGH ? HIGH : LOW); }
+
+struct Server {
+  int code = 200;
+  double threshold = 100; int openDelay = 10, closeDelay = 30, maxOpen = 900; double clean = 4.2;
+  std::string mode = "auto";
+  uint32_t ack = 0;
+  std::vector<std::string> eventTypes;
+  JsonDocument last;
+  int calls = 0;
+  std::string lastKey, lastUrl;
+};
+static Server srv;
+
+int main() {
+  sim::server = [](const std::string& url, const std::string& key, const std::string& body, std::string& resp) {
+    srv.calls++; srv.lastKey = key; srv.lastUrl = url;
+    if (srv.code != 200) return srv.code;
+    srv.last.clear();
+    if (deserializeJson(srv.last, body)) return 400;
+    for (JsonObject e : srv.last["events"].as<JsonArray>()) {
+      uint32_t seq = e["seq"];
+      if (seq > srv.ack) { srv.ack = seq; srv.eventTypes.push_back(e["type"].as<std::string>()); }
+    }
+    JsonDocument r;
+    r["ack_seq"] = srv.ack;
+    JsonObject c = r["config"].to<JsonObject>();
+    c["threshold_ntu"] = srv.threshold; c["open_delay_s"] = srv.openDelay; c["close_delay_s"] = srv.closeDelay;
+    c["max_open_s"] = srv.maxOpen; c["clean_voltage"] = srv.clean; c["mode"] = srv.mode;
+    serializeJson(r, resp);
+    return 200;
+  };
+
+  std::printf("[1] บูต: รีเลย์ต้องไม่ทำงาน\n");
+  sim::adc_mv = mvFor(4.19f);                              // น้ำใส
+  setup();
+  CHECK(sim::pin_mode[PIN_RELAY] == OUTPUT, "ขารีเลย์เป็น OUTPUT");
+  CHECK(!relayOn(), "บูตแล้ววาล์วปิด");
+  CHECK(gSet.thresholdNtu == DEFAULT_THRESHOLD_NTU && gSet.mode == tv::Mode::Auto, "โหลดค่าเริ่มต้น");
+
+  std::printf("[2] น้ำใส 20 วินาที\n");
+  runSeconds(20);
+  CHECK(!relayOn(), "น้ำใส วาล์วปิด");
+  CHECK(gSnap.ntu < 100 && !gSnap.sensorFault, "NTU ต่ำ ไม่มี fault");
+
+  std::printf("[3] ส่งข้อมูลเข้าเซิร์ฟเวอร์\n");
+  sendTelemetry();
+  CHECK(srv.calls == 1, "ส่ง 1 ครั้ง");
+  CHECK(srv.lastKey == DEVICE_KEY, "ส่ง X-Device-Key");
+  CHECK(srv.lastUrl == std::string(SERVER_URL) + "/api/device/telemetry", "URL ถูกต้อง");
+  CHECK(!sim::last_secure, "http:// ใช้การเชื่อมต่อธรรมดา");
+  CHECK(srv.last["valve"] == 0 && srv.last["mode"] == "auto" && srv.last["fw"] == FW_VERSION, "ข้อมูลสถานะครบ");
+  CHECK(srv.last["boot_id"].is<uint32_t>() && srv.last["events"].size() == 0, "boot_id และไม่มีเหตุการณ์");
+
+  std::printf("[4] น้ำขุ่น → รีเลย์ทำงานหลัง 10 วินาที\n");
+  sim::adc_mv = mvFor(3.0f);                              // ~ 1500 NTU
+  runSeconds(9);
+  CHECK(!relayOn(), "9 วินาทียังไม่เปิด");
+  runSeconds(3);
+  CHECK(relayOn(), "เปิดวาล์ว");
+  CHECK(gEventCount == 1 && strcmp(gEvents[0].type, "valve_open") == 0, "มีเหตุการณ์ valve_open ในคิว");
+
+  std::printf("[5] เหตุการณ์ถูก ack แล้วออกจากคิว\n");
+  sendTelemetry();
+  CHECK(srv.eventTypes.size() == 1 && srv.eventTypes[0] == "valve_open", "เซิร์ฟเวอร์ได้รับ valve_open");
+  CHECK(gEventCount == 0, "คิวว่างหลัง ack");
+  CHECK(srv.last["valve"] == 1, "รายงานวาล์วเปิด");
+
+  std::printf("[6] เซิร์ฟเวอร์ล่ม → เก็บเหตุการณ์ไว้ แล้วส่งซ้ำ\n");
+  srv.code = -1;
+  sim::adc_mv = mvFor(4.19f);
+  runSeconds(33);
+  CHECK(!relayOn(), "ปิดวาล์วเองได้แม้เซิร์ฟเวอร์ล่ม");
+  sendTelemetry();
+  CHECK(gEventCount == 1, "valve_close ยังค้างในคิว");
+  srv.code = 200;
+  sendTelemetry();
+  CHECK(gEventCount == 0 && srv.eventTypes.back() == "valve_close", "ส่งซ้ำสำเร็จ");
+  CHECK(srv.last["events"][0]["ms_ago"].as<uint32_t>() > 0, "มี ms_ago ให้เซิร์ฟเวอร์คำนวณเวลาจริง");
+
+  std::printf("[7] รับค่าตั้งจากเว็บ + บันทึกลง NVS\n");
+  srv.threshold = 250; srv.openDelay = 5; srv.closeDelay = 20;
+  sendTelemetry();
+  CHECK(gSet.thresholdNtu == 250 && gSet.openDelayS == 5 && gSet.closeDelayS == 20, "ค่าตั้งใหม่มีผล");
+  CHECK(sim::nvs["thr"] == 250 && sim::nvs["od"] == 5, "บันทึกค่าลง NVS");
+
+  std::printf("[8] สั่งเปิด/ปิดจากเว็บ\n");
+  srv.mode = "open"; sendTelemetry(); runSeconds(1);
+  CHECK(relayOn(), "บังคับเปิด");
+  srv.mode = "close"; sendTelemetry(); runSeconds(1);
+  CHECK(!relayOn(), "บังคับปิด");
+  srv.mode = "bogus"; sendTelemetry();
+  CHECK(gSet.mode == tv::Mode::Close, "โหมดผิดรูปแบบถูกละไว้");
+  srv.mode = "auto"; sendTelemetry();
+
+  std::printf("[9] ค่าตั้งผิดรูปถูกจำกัดช่วง\n");
+  srv.openDelay = 0; srv.threshold = -10; sendTelemetry();
+  CHECK(gSet.openDelayS == 1 && gSet.thresholdNtu == 0, "sanitize ค่าจากเซิร์ฟเวอร์");
+  srv.openDelay = 10; srv.threshold = 100; sendTelemetry();
+
+  std::printf("[10] เซ็นเซอร์หลุดระหว่างวาล์วเปิด\n");
+  sim::adc_mv = mvFor(3.0f); runSeconds(13);
+  CHECK(relayOn(), "เปิดอยู่");
+  sim::adc_mv = 20; runSeconds(3);
+  CHECK(!relayOn() && gSnap.sensorFault, "เซ็นเซอร์เสีย → ปิดวาล์ว");
+  sendTelemetry();
+  CHECK(srv.last["sensor_fault"] == true, "รายงาน sensor_fault");
+
+  std::printf("[11] รีบูต: ค่าตั้งจาก NVS ยังอยู่ และกลับเป็นอัตโนมัติ\n");
+  gSet.mode = tv::Mode::Open;
+  loadSettings();
+  CHECK(gSet.thresholdNtu == 100 && gSet.mode == tv::Mode::Auto, "โหลด NVS + โหมดอัตโนมัติ");
+
+  std::printf("[12] DEVICE_KEY ผิด (401) ไม่ทำให้ระบบค้าง\n");
+  srv.code = 401; sendTelemetry(); srv.code = 200;
+  CHECK(true, "ผ่าน");
+
+  std::printf("\n%d/%d checks passed\n", checks - fails, checks);
+  return fails ? 1 : 0;
+}

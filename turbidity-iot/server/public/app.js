@@ -74,6 +74,11 @@ async function api(path, opts = {}) {
 
 // ขอรหัสผู้ดูแลเมื่อต้องแก้ไข แล้วจำไว้ใน session
 async function adminCall(path, opts) {
+  if (!sessionStorage.getItem('adminPw')) {
+    const pw = prompt('กรุณาใส่รหัสผู้ดูแลระบบ');
+    if (!pw) throw new Error('ยกเลิก');
+    sessionStorage.setItem('adminPw', pw);
+  }
   for (let i = 0; i < 2; i++) {
     try { return await api(path, { ...opts, admin: true }); }
     catch (err) {

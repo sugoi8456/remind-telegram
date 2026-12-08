@@ -1,0 +1,153 @@
+// ทดสอบตรรกะควบคุมวาล์ว (controller.h) บนคอมพิวเตอร์ — ไม่ต้องมีบอร์ด
+//   g++ -std=c++17 -Wall -Wextra -I../turbidity_valve test_controller.cpp -o test_controller && ./test_controller
+#include <cstdio>
+#include <string>
+#include <vector>
+#include "controller.h"
+
+using namespace tv;
+
+static int fails = 0, checks = 0;
+#define CHECK(cond, msg) do { checks++; if (!(cond)) { fails++; std::printf("  FAIL: %s (line %d)\n", msg, __LINE__); } } while (0)
+
+struct Ev { std::string type, reason; uint32_t at; };
+static std::vector<Ev> events;
+static uint32_t gNow = 0;
+static void onEvent(void*, const char* t, const char* r, float) { events.push_back({t, r, gNow}); }
+
+static Settings defaults() { return Settings{100.0f, 10, 30, 900, 4.2f, Mode::Auto}; }
+
+// หาแรงดันที่ให้ค่า NTU ตามต้องการ (cleanV = 4.2)
+static float voltFor(float ntu) {
+  float lo = 2.5f, hi = 4.2f;
+  for (int i = 0; i < 60; i++) { float m = (lo + hi) / 2; if (voltageToNtu(m, 4.2f) > ntu) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+// เดินเวลาทีละ 500 ms (เหมือนบอร์ด) เป็นเวลา seconds วินาที
+static void run(Controller& c, const Settings& s, float volt, double seconds) {
+  int steps = (int)(seconds * 2 + 0.5);
+  for (int i = 0; i < steps; i++) { gNow += 500; c.step(gNow, volt, s); }
+}
+
+static int count(const char* type) { int n = 0; for (auto& e : events) n += e.type == type; return n; }
+
+static void reset() { events.clear(); gNow = 1000; }
+
+int main() {
+  const float CLEAR = voltFor(40), TURBID = voltFor(250);
+
+  std::printf("[1] สมการแปลงค่า\n");
+  CHECK(voltageToNtu(4.2f, 4.2f) == 0.0f, "น้ำสะอาด = 0 NTU");
+  CHECK(voltageToNtu(2.5f, 4.2f) == 3000.0f, "2.5V = 3000 NTU");
+  CHECK(voltageToNtu(4.0f, 4.0f) == 0.0f, "คาลิเบรตน้ำสะอาด 4.0V → 0 NTU");
+  CHECK(voltageToNtu(3.5f, 4.2f) > 0 && voltageToNtu(3.5f, 4.2f) < 3000, "ค่ากลางอยู่ในช่วง");
+  CHECK(voltageToNtu(3.6f, 4.2f) < voltageToNtu(3.4f, 4.2f), "แรงดันต่ำ = ขุ่นกว่า");
+
+  std::printf("[2] ขุ่นเกินต่อเนื่อง 10 วินาที → เปิด\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    run(c, s, CLEAR, 5);
+    run(c, s, TURBID, 9);
+    CHECK(!c.valveOpen(), "9 วินาทียังไม่เปิด");
+    run(c, s, TURBID, 3.5);
+    CHECK(c.valveOpen(), "เกิน 10 วินาที (+ ตัวกรอง) ต้องเปิด");
+    CHECK(count("valve_open") == 1 && events.back().reason == "auto", "มีเหตุการณ์ valve_open/auto 1 ครั้ง"); }
+
+  std::printf("[3] ขุ่นเป็นช่วงสั้น ๆ ไม่ต่อเนื่อง → ไม่เปิด\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    for (int k = 0; k < 6; k++) { run(c, s, TURBID, 7); run(c, s, CLEAR, 3); }
+    CHECK(!c.valveOpen(), "ขุ่น 7 วิ สลับใส 3 วิ ต้องไม่เปิด");
+    CHECK(count("valve_open") == 0, "ไม่มีเหตุการณ์เปิด"); }
+
+  std::printf("[4] ค่ากระโดดจุดเดียว (สัญญาณรบกวน) ถูกตัดด้วย median filter\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    run(c, s, CLEAR, 5);
+    for (int k = 0; k < 40; k++) { gNow += 500; c.step(gNow, k % 5 == 0 ? TURBID : CLEAR, s); }
+    CHECK(!c.valveOpen(), "ค่ากระโดด 1 ใน 5 ไม่ทำให้เปิด");
+    CHECK(c.aboveForS(gNow) == 0, "ไม่นับเวลาขุ่น"); }
+
+  std::printf("[5] ปกติต่อเนื่อง 30 วินาที → ปิด\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    run(c, s, TURBID, 15);
+    CHECK(c.valveOpen(), "เปิดแล้ว");
+    run(c, s, CLEAR, 29);
+    CHECK(c.valveOpen(), "29 วินาทียังไม่ปิด");
+    run(c, s, CLEAR, 3);
+    CHECK(!c.valveOpen(), "ครบ 30 วินาทีต้องปิด");
+    CHECK(count("valve_close") == 1, "มีเหตุการณ์ปิด 1 ครั้ง"); }
+
+  std::printf("[6] ระหว่างรอปิด ถ้ากลับมาขุ่นอีก → นับใหม่\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    run(c, s, TURBID, 15);
+    run(c, s, CLEAR, 20);
+    run(c, s, TURBID, 3);
+    run(c, s, CLEAR, 20);
+    CHECK(c.valveOpen(), "ยังไม่ครบ 30 วิต่อเนื่อง ต้องยังเปิด");
+    run(c, s, CLEAR, 12);
+    CHECK(!c.valveOpen(), "ครบ 30 วิต่อเนื่องแล้วปิด"); }
+
+  std::printf("[7] เปิดนานเกิน max_open → ปิดและล็อก จนกว่าค่าจะกลับปกติ\n");
+  { reset(); Controller c(onEvent); Settings s = defaults(); s.maxOpenS = 60;
+    run(c, s, TURBID, 15);
+    CHECK(c.valveOpen(), "เปิดแล้ว");
+    run(c, s, TURBID, 61);
+    CHECK(!c.valveOpen() && c.maxOpenLock(), "ปิดและล็อก");
+    CHECK(count("max_open") == 1, "แจ้ง max_open");
+    run(c, s, TURBID, 120);
+    CHECK(!c.valveOpen() && count("valve_open") == 1, "ล็อกอยู่ ไม่เปิดซ้ำแม้ยังขุ่น");
+    run(c, s, CLEAR, 29);
+    CHECK(c.maxOpenLock(), "ยังไม่ครบเวลาปิด ยังล็อกอยู่");
+    run(c, s, CLEAR, 3);
+    CHECK(!c.maxOpenLock(), "ค่าปกติครบเวลาปิด → ปลดล็อก");
+    run(c, s, TURBID, 12);
+    CHECK(c.valveOpen(), "ปลดล็อกแล้วเปิดได้อีก"); }
+
+  std::printf("[8] เซ็นเซอร์หลุด → ปิดวาล์ว, กลับมาปกติ → แจ้ง\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    run(c, s, TURBID, 15);
+    CHECK(c.valveOpen(), "เปิดอยู่");
+    gNow += 500; c.step(gNow, 0.05f, s);
+    CHECK(!c.sensorFault() && c.valveOpen(), "ผิดปกติแค่ 1 รอบยังไม่ถือว่าเสีย (debounce)");
+    run(c, s, 0.05f, 3);
+    CHECK(c.sensorFault() && !c.valveOpen(), "เซ็นเซอร์เสีย → ปิดวาล์ว");
+    CHECK(count("sensor_fault") == 1 && count("valve_close") == 1, "แจ้ง sensor_fault + valve_close");
+    run(c, s, CLEAR, 3);
+    CHECK(!c.sensorFault() && count("sensor_ok") == 1, "กลับมาปกติ แจ้ง sensor_ok");
+    run(c, s, CLEAR, 5);
+    CHECK(c.ntu() < 100, "ค่า NTU กลับมาถูกต้อง ไม่ค้างค่าเก่า"); }
+
+  std::printf("[9] โหมดสั่งงานจากเว็บ\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    run(c, s, CLEAR, 5);
+    s.mode = Mode::Open; run(c, s, CLEAR, 1);
+    CHECK(c.valveOpen() && events.back().reason == "manual", "บังคับเปิด");
+    run(c, s, CLEAR, 2000);
+    CHECK(c.valveOpen(), "บังคับเปิดไม่โดน max_open / ไม่ปิดเอง");
+    s.mode = Mode::Close; run(c, s, TURBID, 60);
+    CHECK(!c.valveOpen(), "บังคับปิดแม้น้ำขุ่น");
+    s.mode = Mode::Auto; run(c, s, TURBID, 12);
+    CHECK(c.valveOpen(), "กลับอัตโนมัติ แล้วทำงานตามค่าความขุ่น"); }
+
+  std::printf("[10] เปลี่ยนค่ามาตรฐาน/เวลา ระหว่างทำงาน\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    s.thresholdNtu = 300; run(c, s, TURBID, 30);
+    CHECK(!c.valveOpen(), "250 NTU ไม่เกินมาตรฐาน 300");
+    s.thresholdNtu = 200; s.openDelayS = 3; run(c, s, TURBID, 5);
+    CHECK(c.valveOpen(), "ลดมาตรฐานเป็น 200 และ delay 3 วิ → เปิด"); }
+
+  std::printf("[11] sanitize ค่าตั้งผิดรูป\n");
+  { Settings s{-5.0f, 0, 999999, 999999, 9.0f, Mode::Auto}; sanitize(s);
+    CHECK(s.thresholdNtu == 0 && s.openDelayS == 1 && s.closeDelayS == 3600 && s.maxOpenS == 86400 && s.cleanVoltage == 5.0f, "ค่าถูกจำกัดช่วง");
+    Mode m = Mode::Close; CHECK(!parseMode("xyz", m) && m == Mode::Close, "โหมดผิดไม่เปลี่ยนค่า");
+    CHECK(parseMode("open", m) && m == Mode::Open, "อ่านโหมด open"); }
+
+  std::printf("[12] millis() วนรอบ (หลังเปิดเครื่อง ~49.7 วัน)\n");
+  { reset(); gNow = 0xFFFFFFFFu - 4000; Controller c(onEvent); Settings s = defaults();
+    run(c, s, TURBID, 13);
+    CHECK(c.valveOpen(), "เปิดได้ถูกต้องแม้เวลาข้ามจุดวนรอบ");
+    run(c, s, CLEAR, 33);
+    CHECK(!c.valveOpen(), "ปิดได้ถูกต้อง"); }
+
+  std::printf("\n%d/%d checks passed\n", checks - fails, checks);
+  return fails ? 1 : 0;
+}

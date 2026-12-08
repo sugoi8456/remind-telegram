@@ -38,6 +38,13 @@ const upsertHourly = db.prepare(`
 //  เหตุการณ์จากอุปกรณ์ → ตาราง blowdowns
 // ---------------------------------------------------------------
 function openBlowdown(ts, ntu, reason) {
+  // กันข้อมูลค้าง: ถ้ามีรายการที่ยังไม่ปิด (เช่น เหตุการณ์ปิดหายระหว่างทาง) ให้ปิดก่อน
+  const dangling = db.prepare('SELECT id, start_ts FROM blowdowns WHERE end_ts IS NULL').all();
+  for (const d of dangling) {
+    const end = Math.max(d.start_ts, ts);
+    db.prepare("UPDATE blowdowns SET end_ts = ?, duration_s = ?, close_reason = 'unknown' WHERE id = ?")
+      .run(end, (end - d.start_ts) / 1000, d.id);
+  }
   const k = keys(ts);
   db.prepare(`INSERT INTO blowdowns (start_ts, start_ntu, peak_ntu, reason, day_key, month_key, year_key)
               VALUES (?, ?, ?, ?, ?, ?, ?)`).run(ts, ntu, ntu, reason, k.day, k.month, k.year);
@@ -118,14 +125,21 @@ const ingest = db.transaction((body) => {
     lastAck = 0;
     if (st.boot_id != null) {
       const b = closeBlowdown(now, body.ntu, 'reboot');
-      notify('reboot', 'info', `🔄 อุปกรณ์รีสตาร์ท${b ? ' (ปิดรายการโบลว์ที่ค้างอยู่)' : ''}\nเวลา: ${fmtThai(now)}`, { push: false });
+      // บอร์ดบูตใหม่จะกลับเป็นโหมดอัตโนมัติเสมอ → ให้ค่าบนเซิร์ฟเวอร์ตรงกัน (ไม่สั่งเปิดวาล์วค้างไว้หลังไฟดับ)
+      let modeNote = '';
+      if (cfg.mode !== 'auto') {
+        db.prepare("UPDATE config SET mode = 'auto' WHERE id = 1").run();
+        cfg.mode = 'auto';
+        modeNote = '\nโหมดถูกตั้งกลับเป็น "อัตโนมัติ"';
+      }
+      notify('reboot', 'info', `🔄 อุปกรณ์รีสตาร์ท${b ? ' (ปิดรายการโบลว์ที่ค้างอยู่)' : ''}${modeNote}\nเวลา: ${fmtThai(now)}`, { push: false });
     }
   }
 
   // เหตุการณ์ (เรียงตาม seq, ข้ามที่เคยรับแล้ว)
   const events = Array.isArray(body.events) ? [...body.events].sort((a, b) => a.seq - b.seq) : [];
   for (const ev of events) {
-    if (!Number.isInteger(ev.seq) || ev.seq <= lastAck) continue;
+    if (!ev || typeof ev !== 'object' || !Number.isInteger(ev.seq) || ev.seq <= lastAck) continue;
     const ts = now - Math.max(0, Number(ev.ms_ago) || 0);
     handleDeviceEvent(ev, ts, cfg);
     lastAck = ev.seq;
