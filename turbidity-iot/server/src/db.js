@@ -12,7 +12,7 @@ db.exec(`
   -- ค่าตั้งระบบ (แถวเดียว) — ส่งให้ ESP32 ทุกครั้งที่ส่งข้อมูลขึ้นมา
   CREATE TABLE IF NOT EXISTS config (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    threshold_ntu REAL NOT NULL DEFAULT 100,
+    threshold_ntu REAL NOT NULL DEFAULT 4,
     open_delay_s INTEGER NOT NULL DEFAULT 10,
     close_delay_s INTEGER NOT NULL DEFAULT 30,
     max_open_s INTEGER NOT NULL DEFAULT 900,

@@ -9,4 +9,5 @@ class Preferences {
   uint32_t getUInt(const char* k, uint32_t d) { auto i = sim::nvs.find(k); return i == sim::nvs.end() ? d : (uint32_t)i->second; }
   size_t putFloat(const char* k, float v) { sim::nvs[k] = v; return 4; }
   size_t putUInt(const char* k, uint32_t v) { sim::nvs[k] = v; return 4; }
+  bool clear() { sim::nvs.clear(); return true; }
 };

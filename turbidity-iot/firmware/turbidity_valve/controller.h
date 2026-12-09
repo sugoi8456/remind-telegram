@@ -37,7 +37,7 @@ template <typename T> inline T clampv(T v, T lo, T hi) { return v < lo ? lo : (v
 
 // ป้องกันค่าตั้งผิดพลาด (เช่น ค่าเสียจากหน่วยความจำ หรือส่งมาผิดรูปแบบ)
 inline void sanitize(Settings& s) {
-  if (!(s.thresholdNtu == s.thresholdNtu)) s.thresholdNtu = 100.0f;      // NaN
+  if (!(s.thresholdNtu == s.thresholdNtu)) s.thresholdNtu = 4.0f;        // NaN → ค่าเริ่มต้น
   s.thresholdNtu = clampv(s.thresholdNtu, 0.0f, 3000.0f);
   s.openDelayS   = clampv<uint32_t>(s.openDelayS, 1, 3600);
   s.closeDelayS  = clampv<uint32_t>(s.closeDelayS, 1, 3600);

@@ -107,9 +107,17 @@ void setRelay(bool on) {
   digitalWrite(PIN_RELAY, (on == RELAY_ACTIVE_HIGH) ? HIGH : LOW);
 }
 
+// เพิ่มเลขนี้เมื่อเปลี่ยนค่าเริ่มต้นใน config.h → บอร์ดจะล้างค่าตั้งเก่าใน NVS ทิ้งเองตอนบูตครั้งแรก
+#define SETTINGS_VERSION 2
+
 void loadSettings() {
   tv::Settings s;
-  prefs.begin("turbidity", true);
+  prefs.begin("turbidity", false);
+  if (prefs.getUInt("ver", 0) != SETTINGS_VERSION) {
+    prefs.clear();
+    prefs.putUInt("ver", SETTINGS_VERSION);
+    Serial.println("[config] ล้างค่าตั้งเก่า ใช้ค่าเริ่มต้นจาก config.h");
+  }
   s.thresholdNtu = prefs.getFloat("thr", DEFAULT_THRESHOLD_NTU);
   s.openDelayS   = prefs.getUInt ("od",  DEFAULT_OPEN_DELAY_S);
   s.closeDelayS  = prefs.getUInt ("cd",  DEFAULT_CLOSE_DELAY_S);

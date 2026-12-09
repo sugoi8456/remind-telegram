@@ -407,6 +407,9 @@ function renderLive(rows) {
   ch.options.scales.x.min = Date.now() - liveMinutes * 60000;
   ch.options.scales.x.max = Date.now();
   ch.options.plugins.valveBands = { bands };
+  // ให้เส้นค่ามาตรฐานอยู่ในกราฟเสมอ แม้น้ำจะใสกว่ามาตรฐานมาก
+  const thr = status?.config?.threshold_ntu;
+  ch.options.scales.y.suggestedMax = thr ? thr * 1.3 : undefined;
   ch.update('none');
 }
 
@@ -423,6 +426,8 @@ function renderMonthly(rows) {
   charts.monthly.update();
   charts.turb.data.datasets[0].data = rows.map((r) => r.avg_ntu);
   charts.turb.data.datasets[1].data = rows.map((r) => r.max_ntu);
+  const thr = status?.config?.threshold_ntu;
+  charts.turb.options.scales.y.suggestedMax = thr ? thr * 1.3 : undefined;
   charts.turb.update();
   $('yearLbl').textContent = `ปี ${selYear + 543}`;
 

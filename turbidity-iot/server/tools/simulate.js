@@ -6,19 +6,22 @@ require('dotenv').config();
 const URL = process.env.SERVER_URL || `http://localhost:${process.env.PORT || 3000}`;
 const KEY = process.env.DEVICE_KEY || 'change-me-device-key';
 
-let cfg = { threshold_ntu: 100, open_delay_s: 10, close_delay_s: 30, max_open_s: 900, mode: 'auto' };
+let cfg = { threshold_ntu: 4, open_delay_s: 10, close_delay_s: 30, max_open_s: 900, mode: 'auto' };
 const bootId = Math.floor(Math.random() * 2 ** 31);
 const start = Date.now();
 let valve = false, aboveSince = 0, normalSince = 0, seq = 0;
 let events = [];
 
-// สัญญาณความขุ่นจำลอง: ปกติ ~20–60 NTU มีช่วงขุ่นจัดเป็นระยะ
-let ntu = 40, spikeUntil = 0;
+// สัญญาณความขุ่นจำลอง (ปรับตามค่ามาตรฐานที่ตั้งบนเว็บ):
+//   ปกติ ≈ 30–70% ของค่ามาตรฐาน · มีช่วงขุ่นจัด ≈ 2–3.5 เท่าของค่ามาตรฐานเป็นระยะ
+let ntu = null, spikeUntil = 0;
 function nextNtu(now) {
+  const thr = Math.max(0.5, Number(cfg.threshold_ntu) || 4);
+  if (ntu == null) ntu = thr * 0.5;
   if (now > spikeUntil && Math.random() < 0.003) spikeUntil = now + 20000 + Math.random() * 40000;
-  const target = now < spikeUntil ? 180 + Math.random() * 120 : 35 + Math.random() * 25;
-  ntu += (target - ntu) * 0.25 + (Math.random() - 0.5) * 6;
-  return Math.max(0, +ntu.toFixed(1));
+  const target = now < spikeUntil ? thr * (2 + Math.random() * 1.5) : thr * (0.3 + Math.random() * 0.4);
+  ntu += (target - ntu) * 0.25 + (Math.random() - 0.5) * thr * 0.06;
+  return Math.max(0, +ntu.toFixed(2));
 }
 
 function push(type, reason, v) {
