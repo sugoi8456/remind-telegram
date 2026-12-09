@@ -63,10 +63,10 @@
 
 ```
 === AquaGuard Turbidity Blowdown Controller v1.1.0 ===
-threshold=4.0 NTU, open after 10s, close after 30s, max open 900s
+threshold=100.0 NTU, open after 10s, close after 30s, max open 900s
 [wifi] connecting to "MyWiFi"...
 [wifi] connected, IP 192.168.1.77, RSSI -58 dBm
-V=4.200 NTU=0.8 valve=CLOSED above=0s normal=12s
+V=4.192 NTU=30.4 valve=CLOSED above=0s normal=12s
 ```
 
 - `[http] telemetry failed: -1` → ต่อเซิร์ฟเวอร์ไม่ได้ (ตรวจ IP / Firewall / Wi-Fi วงเดียวกัน)

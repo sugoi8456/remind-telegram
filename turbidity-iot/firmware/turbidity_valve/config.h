@@ -51,7 +51,7 @@
 #define DIVIDER_RATIO    1.5f
 
 // ---------- ค่าเริ่มต้นของการควบคุม (เซิร์ฟเวอร์ส่งค่าใหม่มาทับได้) ----------
-#define DEFAULT_THRESHOLD_NTU   4.0f    // ค่ามาตรฐานความขุ่น (NTU)
+#define DEFAULT_THRESHOLD_NTU   100.0f  // ค่ามาตรฐานความขุ่น (NTU) — แนะนำ 50–1000 สำหรับ SEN0189 + ADC ของ ESP32
 #define DEFAULT_OPEN_DELAY_S    10      // ขุ่นเกินต่อเนื่องกี่วินาทีจึงเปิดวาล์ว
 #define DEFAULT_CLOSE_DELAY_S   30      // ปกติต่อเนื่องกี่วินาทีจึงปิดวาล์ว
 #define DEFAULT_MAX_OPEN_S      900     // ป้องกันวาล์วค้างเปิด (0 = ไม่จำกัด)

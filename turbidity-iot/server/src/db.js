@@ -12,7 +12,7 @@ db.exec(`
   -- ค่าตั้งระบบ (แถวเดียว) — ส่งให้ ESP32 ทุกครั้งที่ส่งข้อมูลขึ้นมา
   CREATE TABLE IF NOT EXISTS config (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    threshold_ntu REAL NOT NULL DEFAULT 4,
+    threshold_ntu REAL NOT NULL DEFAULT 100,
     open_delay_s INTEGER NOT NULL DEFAULT 10,
     close_delay_s INTEGER NOT NULL DEFAULT 30,
     max_open_s INTEGER NOT NULL DEFAULT 900,
@@ -96,6 +96,12 @@ db.exec(`
 `);
 
 db.prepare('INSERT OR IGNORE INTO config (id) VALUES (1)').run();
+
+// อัปเกรดฐานข้อมูลเดิม: ชุดก่อนหน้าตั้งค่าเริ่มต้นไว้ 4 NTU ซึ่งต่ำเกินความละเอียดของเซ็นเซอร์ → ปรับเป็น 100 NTU (ทำครั้งเดียว)
+if (db.pragma('user_version', { simple: true }) < 2) {
+  db.prepare('UPDATE config SET threshold_ntu = 100 WHERE id = 1 AND threshold_ntu = 4').run();
+  db.pragma('user_version = 2');
+}
 db.prepare('INSERT OR IGNORE INTO device_state (id) VALUES (1)').run();
 
 module.exports = db;

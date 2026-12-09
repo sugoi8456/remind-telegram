@@ -108,7 +108,7 @@ void setRelay(bool on) {
 }
 
 // เพิ่มเลขนี้เมื่อเปลี่ยนค่าเริ่มต้นใน config.h → บอร์ดจะล้างค่าตั้งเก่าใน NVS ทิ้งเองตอนบูตครั้งแรก
-#define SETTINGS_VERSION 2
+#define SETTINGS_VERSION 3
 
 void loadSettings() {
   tv::Settings s;
