@@ -263,7 +263,7 @@ function checkEnv() {
   const warn = (m) => console.warn(`⚠️  ${m}`);
   const k = process.env.DEVICE_KEY || '';
   if (!k) warn('ยังไม่ได้ตั้ง DEVICE_KEY — ESP32 จะส่งข้อมูลไม่ได้');
-  else if (k === 'change-me-device-key' || k.length < 12) warn('DEVICE_KEY ยังเป็นค่าตัวอย่างหรือสั้นเกินไป — ควรเปลี่ยนเป็นรหัสสุ่มยาว ≥ 12 ตัว (แก้ทั้ง .env และ config.h)');
+  else if (k === 'change-me-device-key' || k.length < 12) warn('DEVICE_KEY ยังเป็นค่าตัวอย่างหรือสั้นเกินไป — ควรเปลี่ยนเป็นรหัสสุ่มยาว ≥ 12 ตัว (แก้ทั้ง .env และ secrets.h)');
   const pw = process.env.ADMIN_PASSWORD || '';
   if (!pw) warn('ยังไม่ได้ตั้ง ADMIN_PASSWORD — ปิดการแก้ไขค่าตั้ง/สั่งวาล์วจากเว็บไว้');
   else if (pw === 'change-me-admin' || pw.length < 8) warn('ADMIN_PASSWORD ยังเป็นค่าตัวอย่างหรือสั้นเกินไป — ควรเปลี่ยนก่อนใช้งานจริง');
