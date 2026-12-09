@@ -1,20 +1,38 @@
 #pragma once
 // =====================================================================
-//  ตั้งค่าอุปกรณ์ — แก้ไขไฟล์นี้ก่อนอัปโหลดลงบอร์ด ESP32-WROOM-32
+//  ตั้งค่าอุปกรณ์ ESP32-WROOM-32
+//  ค่าลับ (Wi-Fi, URL เซิร์ฟเวอร์, DEVICE_KEY) ใส่ในไฟล์ secrets.h ในโฟลเดอร์เดียวกัน
+//    → คัดลอก secrets.example.h เป็น secrets.h แล้วแก้
+//    → secrets.h ไม่ถูกเก็บใน git (กันรหัสหลุดขึ้นอินเทอร์เน็ต)
+//  ค่าด้านล่างที่มี #ifndef เป็นค่าสำรอง ใช้เมื่อไม่มี secrets.h
 // =====================================================================
+#if defined(__has_include)
+#  if __has_include("secrets.h")
+#    include "secrets.h"
+#  endif
+#endif
 
-// ---------- Wi-Fi ----------
+// ---------- Wi-Fi (2.4 GHz เท่านั้น) ----------
+#ifndef WIFI_SSID
 #define WIFI_SSID        "YOUR_WIFI_SSID"
+#endif
+#ifndef WIFI_PASSWORD
 #define WIFI_PASSWORD    "YOUR_WIFI_PASSWORD"
+#endif
 
 // ---------- เซิร์ฟเวอร์ (Node.js ในโฟลเดอร์ server/) ----------
 // ตัวอย่าง: "http://192.168.1.50:3000"  หรือ  "https://your-app.onrender.com"
+// ถ้าเป็น https:// บอร์ดจะเข้ารหัสการเชื่อมต่อให้อัตโนมัติ แต่ "ไม่ตรวจใบรับรอง"
+// ต้องการตรวจใบรับรองด้วย ให้ #define SERVER_ROOT_CA "-----BEGIN CERTIFICATE-----\n...\n" ใน secrets.h
+#ifndef SERVER_URL
 #define SERVER_URL       "http://192.168.1.50:3000"
-// ถ้า SERVER_URL เป็น https:// บอร์ดจะเข้ารหัสการเชื่อมต่อให้อัตโนมัติ แต่ "ไม่ตรวจใบรับรอง"
-// ต้องการตรวจใบรับรองด้วย ให้เอาเครื่องหมาย // ออกแล้ววาง Root CA (PEM) ของเว็บไซต์:
-// #define SERVER_ROOT_CA "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n"
+#endif
+#ifndef DEVICE_ID
 #define DEVICE_ID        "esp32-turbidity-01"
+#endif
+#ifndef DEVICE_KEY
 #define DEVICE_KEY       "change-me-device-key"   // ต้องตรงกับ DEVICE_KEY ใน .env ของ server
+#endif
 
 // ---------- ขาที่ใช้ ----------
 #define PIN_TURBIDITY    34   // ADC1_CH6 (input-only) ← สัญญาณ A จากเซ็นเซอร์ผ่านวงจรแบ่งแรงดัน

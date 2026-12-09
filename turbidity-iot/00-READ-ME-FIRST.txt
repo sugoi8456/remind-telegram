@@ -6,10 +6,11 @@ AquaGuard - ระบบตรวจวัดความขุ่นน้ำ &
 [1] firmware/  - โค้ดสำหรับบอร์ด ESP32-WROOM-32 (Arduino IDE)
     turbidity_valve/turbidity_valve.ino   โปรแกรมหลัก (อ่านเซ็นเซอร์ + คุมวาล์ว + ส่งข้อมูล)
     turbidity_valve/controller.h          ตรรกะเปิด/ปิดวาล์ว (ไม่ต้องแก้)
-    turbidity_valve/config.h              ตั้งค่า Wi-Fi, URL เซิร์ฟเวอร์, ขา, ค่ามาตรฐาน
+    turbidity_valve/secrets.h             Wi-Fi, URL เซิร์ฟเวอร์, DEVICE_KEY (สร้างจาก secrets.example.h)
+    turbidity_valve/config.h              ขา, รีเลย์, ค่าเริ่มต้นการควบคุม
     test/run_tests.sh                     ทดสอบเฟิร์มแวร์บนคอมพิวเตอร์ (ไม่ต้องมีบอร์ด)
     ARDUINO-IDE-GUIDE.md                  คู่มือลงโค้ดทีละขั้น
-    -> ใช้งาน: เปิด .ino ใน Arduino IDE แก้ config.h แล้ว Upload
+    -> ใช้งาน: เปิด .ino ใน Arduino IDE แก้ secrets.h แล้ว Upload
 
 [2] server/    - เซิร์ฟเวอร์ Node.js + หน้าเว็บแดชบอร์ด + LINE OA
     server.js, src/        API, ฐานข้อมูล SQLite, สถิติ, ส่งแจ้งเตือน LINE
@@ -31,7 +32,7 @@ AquaGuard - ระบบตรวจวัดความขุ่นน้ำ &
 README.md            คู่มือฉบับเต็ม: การต่อวงจร, ติดตั้ง, ตั้งค่า LINE OA, API
 dashboard-preview.png ภาพตัวอย่างหน้าแดชบอร์ด
 
-ก่อนใช้งานจริง: เปลี่ยน DEVICE_KEY (ทั้ง .env และ config.h) และ ADMIN_PASSWORD ให้เป็นรหัสของคุณเอง
+ก่อนใช้งานจริง: เปลี่ยน DEVICE_KEY (ทั้ง .env และ secrets.h) และ ADMIN_PASSWORD ให้เป็นรหัสของคุณเอง
                 ดูรายการตรวจสอบใน README.md หัวข้อ "ก่อนใช้งานจริง"
 
 ลำดับที่แนะนำ: ดู demo-web -> ตั้ง server -> ลงโค้ดบอร์ด (firmware) -> ตั้ง LINE OA

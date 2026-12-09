@@ -341,7 +341,12 @@ void setup() {
   analogSetPinAttenuation(PIN_TURBIDITY, ADC_11db);  // ช่วงวัด ~0.15–3.1 V
 
   if (strcmp(WIFI_SSID, "YOUR_WIFI_SSID") == 0)
-    Serial.println("!! ยังไม่ได้แก้ WIFI_SSID / WIFI_PASSWORD ใน config.h — วาล์วยังทำงานอัตโนมัติ แต่ส่งข้อมูลขึ้นเว็บไม่ได้");
+    Serial.println("!! ยังไม่ได้ตั้ง WIFI_SSID / WIFI_PASSWORD (ไฟล์ secrets.h) — วาล์วยังทำงานอัตโนมัติ แต่ส่งข้อมูลขึ้นเว็บไม่ได้");
+  if (strstr(SERVER_URL, "192.168.1.50") != nullptr)
+    Serial.println("!! SERVER_URL ยังเป็นค่าตัวอย่าง — แก้เป็น IP ของคอมที่รันเซิร์ฟเวอร์ในไฟล์ secrets.h");
+  if (strcmp(DEVICE_KEY, "change-me-device-key") == 0)
+    Serial.println("!! DEVICE_KEY ยังเป็นค่าตัวอย่าง — ควรเปลี่ยน (ให้ตรงกับ server/.env)");
+  Serial.printf("Wi-Fi: \"%s\"  Server: %s\n", WIFI_SSID, SERVER_URL);
 
   gBootId = esp_random() & 0x7FFFFFFF;
   loadSettings();

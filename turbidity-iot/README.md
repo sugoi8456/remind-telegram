@@ -12,7 +12,8 @@ turbidity-iot/
 │   ├── turbidity_valve/        ← เปิดโฟลเดอร์นี้ใน Arduino IDE
 │   │   ├── turbidity_valve.ino
 │   │   ├── controller.h        ← ตรรกะเปิด/ปิดวาล์ว
-│   │   └── config.h            ← ตั้งค่า Wi-Fi, URL เซิร์ฟเวอร์, ขา, ค่ามาตรฐาน
+│   │   ├── secrets.example.h   ← ต้นแบบ secrets.h (Wi-Fi, URL, DEVICE_KEY)
+│   │   └── config.h            ← ขา, รีเลย์, ค่าเริ่มต้นการควบคุม
 │   └── test/                   ← ชุดทดสอบบนคอมพิวเตอร์ (run_tests.sh)
 ├── server/                     ← [2] Node.js (Express + SQLite)
 │   ├── LINE-OA-GUIDE.md        ← คู่มือตั้งค่า LINE OA ทีละขั้น
@@ -102,11 +103,11 @@ GPIO26 ─────────────► Relay IN   (จัมเปอ
 
 1. ติดตั้ง Board: **esp32 by Espressif Systems** (Boards Manager) — รองรับ core v2.x และ v3.x
 2. ติดตั้ง Library: **ArduinoJson** (v7) by Benoit Blanchon
-3. เปิด `firmware/turbidity_valve/turbidity_valve.ino` (จะเห็น 3 แท็บ: `.ino`, `config.h`, `controller.h`) แล้วแก้ `config.h`
+3. เปิด `firmware/turbidity_valve/turbidity_valve.ino` แล้วคัดลอก `secrets.example.h` เป็น `secrets.h` และแก้ค่า (ไฟล์นี้ไม่ถูกเก็บใน git)
    - `WIFI_SSID`, `WIFI_PASSWORD` (Wi-Fi 2.4 GHz เท่านั้น)
    - `SERVER_URL` — IP เครื่องที่รันเซิร์ฟเวอร์ (`http://...`) หรือ URL ที่ deploy (`https://...` รองรับแล้ว)
    - `DEVICE_KEY` ต้องตรงกับไฟล์ `.env` ของเซิร์ฟเวอร์
-   - `RELAY_ACTIVE_HIGH` ให้ตรงกับจัมเปอร์ H/L บนโมดูลรีเลย์
+   - ใน `config.h`: `RELAY_ACTIVE_HIGH` ให้ตรงกับจัมเปอร์ H/L บนโมดูลรีเลย์
 4. Board: **ESP32 Dev Module** → Upload → เปิด Serial Monitor 115200 จะเห็นค่า `V=… NTU=… valve=…`
 
 รายละเอียดทีละขั้น (ไดรเวอร์ USB, ตั้งค่าบอร์ด, ปุ่ม BOOT, การทดสอบ, ปัญหาที่พบบ่อย) ดู [`firmware/ARDUINO-IDE-GUIDE.md`](firmware/ARDUINO-IDE-GUIDE.md)
@@ -118,7 +119,8 @@ GPIO26 ─────────────► Relay IN   (จัมเปอ
 |---|---|
 | `turbidity_valve.ino` | อ่าน ADC, สั่งรีเลย์, Wi-Fi, ส่งข้อมูล/รับค่าตั้งจากเซิร์ฟเวอร์, คิวเหตุการณ์ |
 | `controller.h` | ตรรกะตัดสินใจเปิด/ปิดวาล์วทั้งหมด (ไม่ผูกฮาร์ดแวร์ → ทดสอบบนคอมได้) |
-| `config.h` | ค่าที่ต้องแก้ก่อนอัปโหลด |
+| `secrets.h` | Wi-Fi, URL เซิร์ฟเวอร์, DEVICE_KEY (สร้างจาก `secrets.example.h` — ไม่เก็บใน git) |
+| `config.h` | ขา, รีเลย์, วงจรแบ่งแรงดัน, ค่าเริ่มต้นการควบคุม |
 
 **ทดสอบเฟิร์มแวร์บนคอมพิวเตอร์ (ไม่ต้องมีบอร์ด):** `sh firmware/test/run_tests.sh` (ต้องมี g++ หรือ clang++)
 — ทดสอบตรรกะควบคุม 42 กรณี และคอมไพล์ `.ino` ทั้งไฟล์กับ ArduinoJson v7 ตัวจริง + ESP32 API จำลอง แล้วเดินระบบ 32 กรณี
@@ -144,7 +146,7 @@ npm start                 # เปิด http://localhost:3000
 
 | ตัวแปรใน `.env` | ความหมาย |
 |---|---|
-| `DEVICE_KEY` | รหัสที่ ESP32 ใช้ส่งข้อมูล (ต้องตรงกับ `config.h`) |
+| `DEVICE_KEY` | รหัสที่ ESP32 ใช้ส่งข้อมูล (ต้องตรงกับ `secrets.h`) |
 | `ADMIN_PASSWORD` | รหัสผู้ดูแลสำหรับเปลี่ยนค่าตั้ง / บังคับเปิด–ปิดวาล์วจากเว็บ (เว้นว่าง = ปิดการแก้ไข ดูได้อย่างเดียว · ใส่ผิด 10 ครั้งใน 10 นาที ล็อก 10 นาที) |
 | `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_CHANNEL_SECRET` | จาก LINE Developers (ดูหัวข้อ 5) |
 | `LINE_REGISTER_CODE` | รหัสที่ผู้ใช้พิมพ์ใน LINE เพื่อสมัครรับแจ้งเตือน |
@@ -170,7 +172,7 @@ node tools/seed-demo.js --clear  # ล้างสถิติทั้งหม
 ```
 
 ### ✅ ก่อนใช้งานจริง (Checklist)
-1. เปลี่ยน `DEVICE_KEY` เป็นรหัสสุ่มยาว (แก้ทั้ง `.env` และ `config.h`) — สร้างได้ด้วย `node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"`
+1. เปลี่ยน `DEVICE_KEY` เป็นรหัสสุ่มยาว (แก้ทั้ง `.env` และ `secrets.h`) — สร้างได้ด้วย `node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"`
 2. เปลี่ยน `ADMIN_PASSWORD` (≥ 8 ตัว) — เซิร์ฟเวอร์จะเตือนตอนเริ่มถ้ายังเป็นค่าตัวอย่าง
 3. ถ้าเคยรัน `seed-demo.js` ให้ล้างด้วย `node tools/seed-demo.js --clear`
 4. ทดสอบรีเลย์โดยยังไม่ต่อไฟ 12V ก่อน แล้วค่อยต่อวาล์ว + ไดโอด 1N4007

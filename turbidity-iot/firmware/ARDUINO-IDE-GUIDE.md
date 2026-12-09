@@ -21,23 +21,29 @@
 
 **File → Open** → `firmware/turbidity_valve/turbidity_valve.ino`
 ไฟล์ `config.h` ต้องอยู่ในโฟลเดอร์เดียวกัน และชื่อโฟลเดอร์ต้องเป็น `turbidity_valve` ตรงกับชื่อไฟล์ .ino
-จะเห็น 3 แท็บ: `turbidity_valve.ino`, `config.h` และ `controller.h` (ตรรกะเปิด/ปิดวาล์ว — ไม่ต้องแก้)
+จะเห็นแท็บ `turbidity_valve.ino`, `config.h`, `controller.h` (ตรรกะเปิด/ปิดวาล์ว — ไม่ต้องแก้), `secrets.example.h` และ `secrets.h` (ถ้ามี)
 
-## 3. แก้ `config.h` ก่อนอัปโหลด
+## 3. ใส่ค่าลับใน `secrets.h` ก่อนอัปโหลด
+
+คัดลอก `secrets.example.h` เป็น `secrets.h` (โฟลเดอร์เดียวกัน) แล้วแก้ — ถ้าได้ zip ที่มี `secrets.h` มาแล้ว แก้แค่ `SERVER_URL`
 
 ```cpp
 #define WIFI_SSID      "ชื่อ Wi-Fi"
 #define WIFI_PASSWORD  "รหัส Wi-Fi"
 #define SERVER_URL     "http://192.168.1.50:3000"   // IP เครื่องที่รัน server
-#define DEVICE_ID      "esp32-turbidity-01"
-#define DEVICE_KEY     "change-me-device-key"       // ต้องตรงกับ DEVICE_KEY ใน server/.env
+#define DEVICE_KEY     "..."                        // ต้องตรงกับ DEVICE_KEY ใน server/.env
+```
+
+`secrets.h` ไม่ถูกเก็บใน git — กันรหัส Wi-Fi หลุดขึ้นอินเทอร์เน็ต ส่วนค่าอื่นแก้ใน `config.h`:
+
+```cpp
 #define RELAY_ACTIVE_HIGH true                      // จัมเปอร์รีเลย์ H = true, L = false
 #define DIVIDER_RATIO  1.5f                         // R1 10k + R2 20k → (10+20)/20
 ```
 
 - ESP32 ใช้ได้เฉพาะ Wi-Fi **2.4 GHz**
 - `SERVER_URL` ห้ามใช้ `localhost` — ใช้ IP วงแลนของคอมที่รันเซิร์ฟเวอร์ (Windows: `ipconfig`) และเปิดพอร์ต 3000 ใน Firewall
-- ถ้าเซิร์ฟเวอร์เป็น `https://` บอร์ดจะเข้ารหัสให้อัตโนมัติ (ค่าเริ่มต้นไม่ตรวจใบรับรอง — ถ้าต้องการตรวจ ให้ใส่ `SERVER_ROOT_CA` ใน `config.h`)
+- ถ้าเซิร์ฟเวอร์เป็น `https://` บอร์ดจะเข้ารหัสให้อัตโนมัติ (ค่าเริ่มต้นไม่ตรวจใบรับรอง — ถ้าต้องการตรวจ ให้ใส่ `SERVER_ROOT_CA` ใน `secrets.h`)
 - `DEVICE_KEY` ไม่ตรง หรือใน `.env` เว้นว่าง → เซิร์ฟเวอร์ไม่รับข้อมูล
 
 ## 4. ตั้งค่าบอร์ดและอัปโหลด
