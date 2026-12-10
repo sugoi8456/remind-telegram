@@ -66,7 +66,7 @@ app.post('/api/line/webhook', express.raw({ type: '*/*', limit: '1mb' }), async 
           `📟 สถานะระบบ (${online ? 'ออนไลน์' : 'ออฟไลน์'})\n` +
           `ความขุ่น: ${st.ntu ?? '-'} NTU / มาตรฐาน ${cfg.threshold_ntu} NTU\n` +
           `วาล์ว: ${st.valve ? 'เปิด 🚰' : 'ปิด'} | โหมด: ${cfg.mode}\n` +
-          `โบลว์วันนี้ ${s.today.count} | เดือนนี้ ${s.month.count} | ปีนี้ ${s.year.count} ครั้ง`);
+          `เปิดวาล์ววันนี้ ${s.today.count} | เดือนนี้ ${s.month.count} | ปีนี้ ${s.year.count} ครั้ง`);
       } else {
         await line.reply(ev.replyToken, help);
       }

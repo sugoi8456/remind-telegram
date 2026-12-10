@@ -62,11 +62,11 @@
 ## 5. ตรวจผลใน Serial Monitor (115200)
 
 ```
-=== AquaGuard Turbidity Blowdown Controller v1.1.0 ===
-threshold=100.0 NTU, open after 10s, close after 30s, max open 900s
+=== AquaGuard Turbidity Valve Controller v1.2.0 ===
+threshold=100.0 NTU, open after 10s, close after 10s, max open 30s
 [wifi] connecting to "MyWiFi"...
 [wifi] connected, IP 192.168.1.77, RSSI -58 dBm
-V=4.192 NTU=30.4 valve=CLOSED above=0s normal=12s
+V=4.192 NTU=30.4 valve=OPEN above=0s normal=12s
 ```
 
 - `[http] telemetry failed: -1` → ต่อเซิร์ฟเวอร์ไม่ได้ (ตรวจ IP / Firewall / Wi-Fi วงเดียวกัน)

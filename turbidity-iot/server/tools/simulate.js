@@ -1,15 +1,16 @@
 // จำลองบอร์ด ESP32 (ใช้ทดสอบเซิร์ฟเวอร์/เว็บ/LINE โดยไม่ต้องมีฮาร์ดแวร์)
-// ใช้ตรรกะเดียวกับเฟิร์มแวร์: ขุ่นเกินต่อเนื่อง open_delay_s → เปิด, ปกติต่อเนื่อง close_delay_s → ปิด
+// ใช้ตรรกะเดียวกับเฟิร์มแวร์: น้ำใส (≤ มาตรฐาน) ต่อเนื่อง open_delay_s → เปิด, น้ำขุ่นต่อเนื่อง close_delay_s → ปิด,
+// เปิดครบ max_open_s → ปิดและล็อกจนน้ำขุ่นครบ close_delay_s
 //   SERVER_URL=http://localhost:3000 DEVICE_KEY=xxx node tools/simulate.js
 require('dotenv').config();
 
 const URL = process.env.SERVER_URL || `http://localhost:${process.env.PORT || 3000}`;
 const KEY = process.env.DEVICE_KEY || 'change-me-device-key';
 
-let cfg = { threshold_ntu: 100, open_delay_s: 10, close_delay_s: 30, max_open_s: 900, mode: 'auto' };
+let cfg = { threshold_ntu: 100, open_delay_s: 10, close_delay_s: 10, max_open_s: 30, mode: 'auto' };
 const bootId = Math.floor(Math.random() * 2 ** 31);
 const start = Date.now();
-let valve = false, aboveSince = 0, normalSince = 0, seq = 0;
+let valve = false, aboveSince = 0, normalSince = 0, openedAt = 0, lock = false, seq = 0;
 let events = [];
 
 // สัญญาณความขุ่นจำลอง (ปรับตามค่ามาตรฐานที่ตั้งบนเว็บ):
@@ -32,13 +33,20 @@ function push(type, reason, v) {
 function step() {
   const now = Date.now();
   const v = nextNtu(now);
-  if (cfg.mode === 'open' && !valve) { valve = true; push('valve_open', 'manual', v); }
+  if (cfg.mode !== 'auto') lock = false;
+  if (cfg.mode === 'open' && !valve) { valve = true; openedAt = now; push('valve_open', 'manual', v); }
   else if (cfg.mode === 'close' && valve) { valve = false; push('valve_close', 'manual', v); }
   else if (cfg.mode === 'auto') {
     const above = v > cfg.threshold_ntu;
     if (above) { normalSince = 0; aboveSince ||= now; } else { aboveSince = 0; normalSince ||= now; }
-    if (!valve && above && now - aboveSince >= cfg.open_delay_s * 1000) { valve = true; push('valve_open', 'auto', v); }
-    if (valve && !above && now - normalSince >= cfg.close_delay_s * 1000) { valve = false; push('valve_close', 'auto', v); }
+    if (!valve && !above && !lock && now - normalSince >= cfg.open_delay_s * 1000) { valve = true; openedAt = now; push('valve_open', 'auto', v); }
+    if (above && now - aboveSince >= cfg.close_delay_s * 1000) {
+      if (valve) { valve = false; push('valve_close', 'auto', v); }
+      lock = false;
+    }
+    if (valve && cfg.max_open_s > 0 && now - openedAt >= cfg.max_open_s * 1000) {
+      valve = false; lock = true; push('valve_close', 'max_open', v); push('max_open', 'max_open', v);
+    }
   }
   return v;
 }
@@ -50,7 +58,7 @@ async function send() {
   const now = Date.now();
   const body = {
     device_id: 'simulator', boot_id: bootId, uptime_s: Math.round((now - start) / 1000),
-    ntu: current, voltage: 3.9, valve: valve ? 1 : 0, sensor_fault: false, max_open_lock: false,
+    ntu: current, voltage: 3.9, valve: valve ? 1 : 0, sensor_fault: false, max_open_lock: lock,
     above_for_s: aboveSince ? Math.round((now - aboveSince) / 1000) : 0,
     normal_for_s: normalSince ? Math.round((now - normalSince) / 1000) : 0,
     mode: cfg.mode, threshold_ntu: cfg.threshold_ntu, rssi: -55, fw: 'sim',

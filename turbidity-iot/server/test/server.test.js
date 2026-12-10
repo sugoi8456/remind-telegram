@@ -61,6 +61,9 @@ test('รับ telemetry แล้วตอบค่าตั้ง + สถา
   assert.equal(r.body.ack_seq, 0);
   assert.deepEqual(Object.keys(r.body.config).sort(),
     ['clean_voltage', 'close_delay_s', 'max_open_s', 'mode', 'open_delay_s', 'threshold_ntu']);
+  const { threshold_ntu, open_delay_s, close_delay_s, max_open_s } = r.body.config;
+  assert.deepEqual({ threshold_ntu, open_delay_s, close_delay_s, max_open_s },
+    { threshold_ntu: 100, open_delay_s: 10, close_delay_s: 10, max_open_s: 30 }, 'ค่าเริ่มต้น เปิด 10 / ปิด 10 / เปิดนานสุด 30 วิ');
   const st = await json(await req('GET', '/api/status'));
   assert.equal(st.body.online, true);
   assert.equal(st.body.device.ntu, 40);

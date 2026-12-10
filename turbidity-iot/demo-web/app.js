@@ -183,7 +183,7 @@ function initCharts() {
   const barDs = (label) => ({ label, data: [], backgroundColor: C.s1, hoverBackgroundColor: '#8cc9ff', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.9 });
 
   charts.daily = new Chart($('chartDaily'), {
-    type: 'bar', data: { labels: [], datasets: [barDs('โบลว์น้ำออก')] },
+    type: 'bar', data: { labels: [], datasets: [barDs('เปิดวาล์ว')] },
     options: baseOptions({
       y: { title: { display: true, text: 'ครั้ง', color: C.text2 } },
       plugins: { tooltip: { callbacks: {
@@ -195,7 +195,7 @@ function initCharts() {
   });
 
   charts.monthly = new Chart($('chartMonthly'), {
-    type: 'bar', data: { labels: TH_MONTH, datasets: [barDs('โบลว์น้ำออก')] },
+    type: 'bar', data: { labels: TH_MONTH, datasets: [barDs('เปิดวาล์ว')] },
     options: baseOptions({
       y: { title: { display: true, text: 'ครั้ง', color: C.text2 } },
       plugins: { tooltip: { callbacks: {
@@ -281,15 +281,15 @@ function renderPlant(s) {
   $('pSensorTxt').textContent = d.sensor_fault ? '✕ เซ็นเซอร์ผิดปกติ'
     : d.ntu == null ? 'รอข้อมูล…'
     : turbid ? `▲ ขุ่นเกินมาตรฐาน (${fmtNum(thr, 0)})` : `✓ อยู่ในมาตรฐาน (≤ ${fmtNum(thr, 0)})`;
-  $('pValve').textContent = d.valve ? 'เปิด · โบลว์น้ำ' : 'ปิด';
-  $('pBranchTxt').textContent = d.valve ? 'น้ำขุ่นถูกระบายทิ้ง ↓' : 'น้ำนิ่ง (วาล์วปิด)';
+  $('pValve').textContent = d.valve ? 'เปิด · น้ำไหลผ่าน' : 'ปิด';
+  $('pBranchTxt').textContent = d.valve ? 'น้ำใสไหลผ่านวาล์ว ↓' : 'น้ำนิ่ง (วาล์วปิด)';
 
   const flow = $('pcFlow');
   flow.className = `chip ${online ? 'on' : 'bad'}`;
   flow.querySelector('span').textContent = online ? 'น้ำกำลังไหล · ข้อมูลสด' : 'ออฟไลน์ · ภาพหยุดนิ่ง';
   const vc = $('pcValve');
   vc.className = `chip ${d.valve ? 'warn' : ''}`;
-  vc.querySelector('span').textContent = d.valve ? 'วาล์วเปิด · โบลว์น้ำออก' : 'วาล์วปิด';
+  vc.querySelector('span').textContent = d.valve ? 'วาล์วเปิด · น้ำไหลผ่าน' : 'วาล์วปิด';
 
   // สเกลความขุ่น
   const scaleMax = thr * 2;
@@ -340,19 +340,20 @@ function renderStatus(s) {
   else setTag(st, 'check', 'อยู่ในเกณฑ์มาตรฐาน', 'tag good');
 
   // timers
-  const above = Math.min(d.above_for_s || 0, cfg.open_delay_s), normal = Math.min(d.normal_for_s || 0, cfg.close_delay_s);
-  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : `${above}/${cfg.open_delay_s} วิ`;
-  $('aboveBar').style.width = `${d.valve ? 100 : (above / cfg.open_delay_s) * 100}%`;
-  $('normalTxt').textContent = d.valve ? `${normal}/${cfg.close_delay_s} วิ` : 'ปิดอยู่';
-  $('normalBar').style.width = `${d.valve ? (normal / cfg.close_delay_s) * 100 : 0}%`;
+  // เปิดเมื่อน้ำใส (≤ มาตรฐาน) ต่อเนื่อง open_delay_s · ปิดเมื่อน้ำขุ่น (> มาตรฐาน) ต่อเนื่อง close_delay_s
+  const clean = Math.min(d.normal_for_s || 0, cfg.open_delay_s), turbidFor = Math.min(d.above_for_s || 0, cfg.close_delay_s);
+  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : d.max_open_lock ? 'พัก (ครบเวลาเปิด)' : `${clean}/${cfg.open_delay_s} วิ`;
+  $('aboveBar').style.width = `${d.valve ? 100 : d.max_open_lock ? 0 : (clean / cfg.open_delay_s) * 100}%`;
+  $('normalTxt').textContent = d.valve || d.max_open_lock ? `${turbidFor}/${cfg.close_delay_s} วิ` : 'ปิดอยู่';
+  $('normalBar').style.width = `${d.valve || d.max_open_lock ? (turbidFor / cfg.close_delay_s) * 100 : 0}%`;
 
   // Valve
   $('valveBox').dataset.open = d.valve ? '1' : '0';
-  $('valveState').textContent = d.valve ? 'เปิด · กำลังโบลว์น้ำออก' : 'ปิด';
+  $('valveState').textContent = d.valve ? 'เปิด · น้ำใสไหลผ่าน' : 'ปิด';
   if (d.valve && s.open_blowdown) {
     $('valveSub').textContent = `เปิดมาแล้ว ${fmtDur((Date.now() - s.open_blowdown.start_ts) / 1000)} · สูงสุด ${fmtNum(s.open_blowdown.peak_ntu, 1)} NTU`;
   } else {
-    $('valveSub').textContent = d.max_open_lock ? 'ถูกตัดเพราะเปิดนานเกินกำหนด — รอค่ากลับปกติ' : 'รอค่าความขุ่นเกินมาตรฐาน';
+    $('valveSub').textContent = d.max_open_lock ? 'เปิดครบเวลาสูงสุดแล้ว — รอน้ำขุ่นครบเวลาปิดก่อนเปิดรอบใหม่' : 'รอน้ำใส (≤ มาตรฐาน) ต่อเนื่องเพื่อเปิด';
   }
   const modeLabel = { auto: 'อัตโนมัติ', open: 'บังคับเปิด', close: 'บังคับปิด' }[cfg.mode];
   $('modeTag').textContent = modeLabel;
@@ -371,7 +372,7 @@ function renderStatus(s) {
   $('iVolt').textContent = d.voltage ? `${fmtNum(d.voltage, 3)} V (น้ำสะอาด ${fmtNum(cfg.clean_voltage, 2)} V)` : '-';
   $('iRssi').textContent = d.rssi != null ? `${d.rssi} dBm ${d.rssi > -60 ? '(ดีมาก)' : d.rssi > -75 ? '(ปานกลาง)' : '(อ่อน)'}` : '-';
   $('iUp').textContent = d.uptime_s != null ? fmtDur(d.uptime_s) : '-';
-  $('iDelay').textContent = `ขุ่น ${cfg.open_delay_s} วิ → เปิด / ปกติ ${cfg.close_delay_s} วิ → ปิด`;
+  $('iDelay').textContent = `ใส ${cfg.open_delay_s} วิ → เปิด / ขุ่น ${cfg.close_delay_s} วิ → ปิด`;
   $('iMax').textContent = cfg.max_open_s ? fmtDur(cfg.max_open_s) : 'ปิดใช้งาน';
   $('iLine').textContent = s.line.enabled ? `เชื่อมต่อแล้ว · ผู้รับ ${s.line.recipients} ราย` : 'ยังไม่ได้ตั้งค่า';
   $('iSum').textContent = cfg.daily_summary_hour >= 0 ? `ทุกวัน ${pad(cfg.daily_summary_hour)}:00 น.` : 'ปิด';
@@ -460,7 +461,7 @@ function renderYearly(rows) {
   }
 }
 
-const EV_ICON = { valve_open: 'droplets', valve_close: 'circle-check-big', offline: 'wifi-off', online: 'wifi', sensor_fault: 'triangle-alert', sensor_ok: 'circle-check-big', max_open: 'octagon-x', daily_summary: 'chart-column', mode: 'wrench', reboot: 'rotate-cw' };
+const EV_ICON = { valve_open: 'droplets', valve_close: 'circle-check-big', offline: 'wifi-off', online: 'wifi', sensor_fault: 'triangle-alert', sensor_ok: 'circle-check-big', max_open: 'circle-alert', daily_summary: 'chart-column', mode: 'wrench', reboot: 'rotate-cw' };
 function renderEvents(rows) {
   const ul = $('eventList'); ul.replaceChildren();
   if (!rows.length) { ul.append(el('li', {}, el('span', { class: 'ev-icon' }, icon('info')), el('span', { class: 'ev-msg muted' }, 'ยังไม่มีเหตุการณ์'), el('span'))); return; }

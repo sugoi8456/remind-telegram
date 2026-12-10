@@ -14,8 +14,8 @@ db.exec(`
     id INTEGER PRIMARY KEY CHECK (id = 1),
     threshold_ntu REAL NOT NULL DEFAULT 100,
     open_delay_s INTEGER NOT NULL DEFAULT 10,
-    close_delay_s INTEGER NOT NULL DEFAULT 30,
-    max_open_s INTEGER NOT NULL DEFAULT 900,
+    close_delay_s INTEGER NOT NULL DEFAULT 10,
+    max_open_s INTEGER NOT NULL DEFAULT 30,
     clean_voltage REAL NOT NULL DEFAULT 4.2,
     mode TEXT NOT NULL DEFAULT 'auto',
     alert_on_open INTEGER NOT NULL DEFAULT 1,
@@ -101,6 +101,11 @@ db.prepare('INSERT OR IGNORE INTO config (id) VALUES (1)').run();
 if (db.pragma('user_version', { simple: true }) < 2) {
   db.prepare('UPDATE config SET threshold_ntu = 100 WHERE id = 1 AND threshold_ntu = 4').run();
   db.pragma('user_version = 2');
+}
+// v3: สลับตรรกะ (น้ำใส → เปิด, น้ำขุ่น → ปิด) + เวลาใหม่ เปิด 10 วิ / ปิด 10 วิ / เปิดนานสุด 30 วิ
+if (db.pragma('user_version', { simple: true }) < 3) {
+  db.prepare('UPDATE config SET open_delay_s = 10, close_delay_s = 10, max_open_s = 30 WHERE id = 1').run();
+  db.pragma('user_version = 3');
 }
 db.prepare('INSERT OR IGNORE INTO device_state (id) VALUES (1)').run();
 

@@ -32,7 +32,7 @@ function dailySummary() {
   const st = svc.getState();
   svc.notify('daily_summary', 'info',
     `📊 สรุปประจำวัน ${fmtThai(now).slice(0, 10)}\n` +
-    `• โบลว์น้ำออกวันนี้: ${s.today.count} ครั้ง (รวม ${fmtDuration(s.today.open_s)})\n` +
+    `• เปิดวาล์ววันนี้: ${s.today.count} ครั้ง (รวม ${fmtDuration(s.today.open_s)})\n` +
     `• เดือนนี้: ${s.month.count} ครั้ง | ปีนี้: ${s.year.count} ครั้ง\n` +
     `• ความขุ่นเฉลี่ยวันนี้: ${today.avg_ntu ?? '-'} NTU (สูงสุด ${today.max_ntu ?? '-'})\n` +
     `• เวลาน้ำขุ่นเกินมาตรฐาน: ${today.turbid_min} นาที\n` +

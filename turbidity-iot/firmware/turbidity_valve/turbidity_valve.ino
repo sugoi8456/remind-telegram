@@ -1,14 +1,15 @@
 /*
  * =====================================================================
- *  ระบบควบคุมวาล์วโบลว์ดาวน์ตามค่าความขุ่นของน้ำ (AquaGuard)
+ *  ระบบควบคุมวาล์วโซลินอยด์ตามค่าความขุ่นของน้ำ (AquaGuard)
  *  บอร์ด  : ESP32-WROOM-32 → Arduino IDE เลือก "ESP32 Dev Module"
  *  Core   : esp32 by Espressif Systems v2.0.x หรือ v3.x
  *  ไลบรารี: ArduinoJson v7.x (Library Manager → "ArduinoJson" by Benoit Blanchon)
  * =====================================================================
  *  การทำงาน
  *   1) อ่านค่าเซ็นเซอร์ความขุ่นทุก 0.5 วินาที แปลงเป็น NTU
- *   2) NTU > ค่ามาตรฐาน ต่อเนื่อง 10 วินาที  → เปิดวาล์วโซลินอยด์ (โบลว์น้ำออก)
- *   3) NTU ≤ ค่ามาตรฐาน ต่อเนื่อง 30 วินาที → ปิดวาล์วโซลินอยด์
+ *   2) NTU ≤ ค่ามาตรฐาน (น้ำใส)  ต่อเนื่อง 10 วินาที → เปิดวาล์วโซลินอยด์
+ *   3) NTU > ค่ามาตรฐาน (น้ำขุ่น) ต่อเนื่อง 10 วินาที → ปิดวาล์วโซลินอยด์
+ *   4) เปิดนานสุด 30 วินาที → ปิดและล็อก จนน้ำขุ่นครบเวลาปิดจึงเปิดรอบใหม่ได้
  *   - ตัดสินใจเปิด/ปิดวาล์วในบอร์ดทั้งหมด (controller.h): Wi-Fi/เซิร์ฟเวอร์ล่มก็ยังทำงาน
  *   - ส่งข้อมูล + เหตุการณ์ขึ้นเซิร์ฟเวอร์บน core 0 แยกจากลูปควบคุม (core 1)
  *   - เหตุการณ์ที่ส่งไม่สำเร็จเก็บในคิว แล้วส่งซ้ำเมื่อกลับมาออนไลน์
@@ -32,7 +33,7 @@
 #define ESP_ARDUINO_VERSION_MAJOR 1
 #endif
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 
 // ------------------------------------------------------------------
 //  สถานะที่ใช้ร่วมกันระหว่าง 2 core (ป้องกันด้วย spinlock)
@@ -108,7 +109,7 @@ void setRelay(bool on) {
 }
 
 // เพิ่มเลขนี้เมื่อเปลี่ยนค่าเริ่มต้นใน config.h → บอร์ดจะล้างค่าตั้งเก่าใน NVS ทิ้งเองตอนบูตครั้งแรก
-#define SETTINGS_VERSION 3
+#define SETTINGS_VERSION 4
 
 void loadSettings() {
   tv::Settings s;
@@ -343,7 +344,7 @@ void setup() {
 
   Serial.begin(115200);
   delay(200);
-  Serial.println("\n=== AquaGuard Turbidity Blowdown Controller v" FW_VERSION " ===");
+  Serial.println("\n=== AquaGuard Turbidity Valve Controller v" FW_VERSION " ===");
 
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_TURBIDITY, ADC_11db);  // ช่วงวัด ~0.15–3.1 V

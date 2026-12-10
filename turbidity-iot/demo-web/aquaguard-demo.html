@@ -391,11 +391,11 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
 (function () {
   sessionStorage.setItem('adminPw', 'demo');   // เดโม: ไม่ต้องใส่รหัสผู้ดูแล
   const STATS = {"daily":[{"day":"2026-11-09","blowdowns":0,"open_min":0,"avg_ntu":46.7,"max_ntu":69.3,"turbid_min":0},{"day":"2026-11-10","blowdowns":1,"open_min":3.8,"avg_ntu":44.2,"max_ntu":208.2,"turbid_min":3},{"day":"2026-11-11","blowdowns":0,"open_min":0,"avg_ntu":44.6,"max_ntu":69.5,"turbid_min":0},{"day":"2026-11-12","blowdowns":0,"open_min":0,"avg_ntu":45.3,"max_ntu":64.6,"turbid_min":0},{"day":"2026-11-13","blowdowns":2,"open_min":5.7,"avg_ntu":45.5,"max_ntu":326.8,"turbid_min":4.6},{"day":"2026-11-14","blowdowns":0,"open_min":0,"avg_ntu":44.4,"max_ntu":64.2,"turbid_min":0},{"day":"2026-11-15","blowdowns":0,"open_min":0,"avg_ntu":46.1,"max_ntu":65.1,"turbid_min":0},{"day":"2026-11-16","blowdowns":3,"open_min":12.5,"avg_ntu":45.7,"max_ntu":244.5,"turbid_min":10},{"day":"2026-11-17","blowdowns":0,"open_min":0,"avg_ntu":44.1,"max_ntu":62,"turbid_min":0},{"day":"2026-11-18","blowdowns":3,"open_min":7.8,"avg_ntu":44.4,"max_ntu":325.5,"turbid_min":6.3},{"day":"2026-11-19","blowdowns":1,"open_min":4.2,"avg_ntu":43.3,"max_ntu":209.4,"turbid_min":3.4},{"day":"2026-11-20","blowdowns":0,"open_min":0,"avg_ntu":45.4,"max_ntu":64.8,"turbid_min":0},{"day":"2026-11-21","blowdowns":0,"open_min":0,"avg_ntu":44.7,"max_ntu":66.3,"turbid_min":0},{"day":"2026-11-22","blowdowns":4,"open_min":14.8,"avg_ntu":46.3,"max_ntu":279.6,"turbid_min":11.8},{"day":"2026-11-23","blowdowns":2,"open_min":9.5,"avg_ntu":45.4,"max_ntu":281.2,"turbid_min":7.6},{"day":"2026-11-24","blowdowns":2,"open_min":7.6,"avg_ntu":45.8,"max_ntu":295.5,"turbid_min":6.1},{"day":"2026-11-25","blowdowns":1,"open_min":2.1,"avg_ntu":45.9,"max_ntu":194.3,"turbid_min":1.7},{"day":"2026-11-26","blowdowns":1,"open_min":3,"avg_ntu":46.1,"max_ntu":273.3,"turbid_min":2.4},{"day":"2026-11-27","blowdowns":3,"open_min":9.2,"avg_ntu":45.4,"max_ntu":276.7,"turbid_min":7.4},{"day":"2026-11-28","blowdowns":1,"open_min":1.6,"avg_ntu":43.7,"max_ntu":269,"turbid_min":1.3},{"day":"2026-11-29","blowdowns":1,"open_min":5.8,"avg_ntu":47.6,"max_ntu":303.4,"turbid_min":4.7},{"day":"2026-11-30","blowdowns":1,"open_min":1.6,"avg_ntu":46,"max_ntu":310.6,"turbid_min":1.3},{"day":"2026-12-01","blowdowns":5,"open_min":14.3,"avg_ntu":45.5,"max_ntu":313.8,"turbid_min":11.5},{"day":"2026-12-02","blowdowns":1,"open_min":5.1,"avg_ntu":46.2,"max_ntu":322.6,"turbid_min":4.1},{"day":"2026-12-03","blowdowns":0,"open_min":0,"avg_ntu":43.6,"max_ntu":68.6,"turbid_min":0},{"day":"2026-12-04","blowdowns":0,"open_min":0,"avg_ntu":45.1,"max_ntu":61,"turbid_min":0},{"day":"2026-12-05","blowdowns":0,"open_min":0,"avg_ntu":45.9,"max_ntu":66.8,"turbid_min":0},{"day":"2026-12-06","blowdowns":1,"open_min":2,"avg_ntu":46.5,"max_ntu":225.2,"turbid_min":1.6},{"day":"2026-12-07","blowdowns":1,"open_min":3.5,"avg_ntu":42.8,"max_ntu":283.6,"turbid_min":2.8},{"day":"2026-12-08","blowdowns":0,"open_min":0,"avg_ntu":44.8,"max_ntu":67.5,"turbid_min":0}],"monthly":{"2025":[{"month":"2025-01","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-02","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-03","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-04","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-05","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-06","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-07","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-08","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-09","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-10","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-11","blowdowns":21,"open_min":75.4,"avg_ntu":44.7,"min_ntu":20,"max_ntu":319.7,"turbid_hours":1.01},{"month":"2025-12","blowdowns":15,"open_min":56.7,"avg_ntu":44.8,"min_ntu":20,"max_ntu":319.9,"turbid_hours":0.76}],"2026":[{"month":"2026-01","blowdowns":22,"open_min":58.3,"avg_ntu":44.6,"min_ntu":20,"max_ntu":326.7,"turbid_hours":0.78},{"month":"2026-02","blowdowns":28,"open_min":101.3,"avg_ntu":44.7,"min_ntu":20,"max_ntu":324.7,"turbid_hours":1.35},{"month":"2026-03","blowdowns":33,"open_min":100.8,"avg_ntu":44.8,"min_ntu":20,"max_ntu":328.5,"turbid_hours":1.34},{"month":"2026-04","blowdowns":31,"open_min":108.1,"avg_ntu":45.2,"min_ntu":20,"max_ntu":329.4,"turbid_hours":1.44},{"month":"2026-05","blowdowns":21,"open_min":80.7,"avg_ntu":44.8,"min_ntu":20.1,"max_ntu":327.5,"turbid_hours":1.08},{"month":"2026-06","blowdowns":58,"open_min":202.9,"avg_ntu":69.9,"min_ntu":45,"max_ntu":329.9,"turbid_hours":2.71},{"month":"2026-07","blowdowns":55,"open_min":200,"avg_ntu":69.9,"min_ntu":45,"max_ntu":326.9,"turbid_hours":2.67},{"month":"2026-08","blowdowns":76,"open_min":299.3,"avg_ntu":70.1,"min_ntu":45,"max_ntu":327.6,"turbid_hours":3.99},{"month":"2026-09","blowdowns":53,"open_min":179.1,"avg_ntu":69.8,"min_ntu":45.1,"max_ntu":329.7,"turbid_hours":2.39},{"month":"2026-10","blowdowns":47,"open_min":158.2,"avg_ntu":69.7,"min_ntu":45,"max_ntu":317.6,"turbid_hours":2.11},{"month":"2026-11","blowdowns":30,"open_min":107.1,"avg_ntu":45.3,"min_ntu":20,"max_ntu":326.8,"turbid_hours":1.43},{"month":"2026-12","blowdowns":8,"open_min":24.9,"avg_ntu":45.1,"min_ntu":20.2,"max_ntu":322.6,"turbid_hours":0.33}]},"yearly":[{"year":"2026","blowdowns":462,"open_hours":27.01,"avg_ntu":56.1,"max_ntu":329.9,"turbid_hours":21.61},{"year":"2025","blowdowns":36,"open_hours":2.2,"avg_ntu":44.8,"max_ntu":319.9,"turbid_hours":1.76}]};
-  const cfg = { threshold_ntu: 100, open_delay_s: 10, close_delay_s: 30, max_open_s: 900, clean_voltage: 4.2,
+  const cfg = { threshold_ntu: 100, open_delay_s: 10, close_delay_s: 10, max_open_s: 30, clean_voltage: 4.2,
     mode: 'auto', alert_on_open: 1, alert_on_close: 1, alert_offline: 1, daily_summary_hour: 18 };
   const fmt = (ts) => new Date(ts).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
   const readings = [], events = [];
-  let ntu = 40, spikeUntil = 0, valve = 0, aboveSince = 0, normalSince = 0, blow = null, nextSpike = Date.now() + 8000;
+  let ntu = 40, spikeUntil = 0, valve = 0, aboveSince = 0, normalSince = 0, lock = false, blow = null, nextSpike = Date.now() + 8000;
   const counts = { today: { count: 3, open_s: 640 }, month: { count: 8, open_s: 1497 }, year: { count: 462, open_s: 97247 }, total: 498 };
   function ev(type, level, message, ts = Date.now()) { events.unshift({ id: events.length + 1, ts, type, level, message }); }
 
@@ -408,13 +408,16 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     ntu = Math.max(0, ntu + (t - ntu) * 0.25 + (Math.random() - 0.5) * 6);
     const v = +ntu.toFixed(1);
     if (!quiet) {
+      if (cfg.mode !== 'auto') lock = false;
       if (cfg.mode === 'open' && !valve) open(now, v, 'manual');
       else if (cfg.mode === 'close' && valve) close(now, v, 'manual');
       else if (cfg.mode === 'auto') {
         const above = v > cfg.threshold_ntu;
         if (above) { normalSince = 0; aboveSince ||= now; } else { aboveSince = 0; normalSince ||= now; }
-        if (!valve && above && now - aboveSince >= cfg.open_delay_s * 1000) open(now, v, 'auto');
-        if (valve && !above && now - normalSince >= cfg.close_delay_s * 1000) close(now, v, 'auto');
+        // น้ำใส (≤ มาตรฐาน) ต่อเนื่อง → เปิด · น้ำขุ่นต่อเนื่อง → ปิด · เปิดครบ max_open → ปิดและพักจนน้ำขุ่น
+        if (!valve && !above && !lock && now - normalSince >= cfg.open_delay_s * 1000) open(now, v, 'auto');
+        if (above && now - aboveSince >= cfg.close_delay_s * 1000) { if (valve) close(now, v, 'auto'); lock = false; }
+        if (valve && cfg.max_open_s > 0 && now - blow.start_ts >= cfg.max_open_s * 1000) { close(now, v, 'max_open'); lock = true; }
       }
       if (blow) blow.peak_ntu = Math.max(blow.peak_ntu, v);
     }
@@ -422,13 +425,14 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
   }
   function open(now, v, why) {
     valve = 1; blow = { start_ts: now, start_ntu: v, peak_ntu: v };
-    ev('valve_open', 'warning', `🚰 เปิดวาล์วโบลว์ทิ้ง${why === 'manual' ? ' (สั่งเอง)' : ''}\nความขุ่น ${v} NTU เกินมาตรฐาน ${cfg.threshold_ntu} NTU`, now);
+    ev('valve_open', 'good', `🚰 เปิดวาล์ว${why === 'manual' ? ' (สั่งเอง)' : ' — น้ำใสอยู่ในมาตรฐาน'}\nความขุ่น ${v} NTU (มาตรฐาน ≤ ${cfg.threshold_ntu} NTU)`, now);
   }
   function close(now, v, why) {
     const dur = (now - blow.start_ts) / 1000;
     valve = 0; counts.today.count++; counts.month.count++; counts.year.count++; counts.total++;
     counts.today.open_s += dur; counts.month.open_s += dur; counts.year.open_s += dur;
-    ev('valve_close', 'good', `✅ ปิดวาล์ว น้ำกลับมาปกติ${why === 'manual' ? ' (สั่งเอง)' : ''}\nความขุ่น ${v} NTU · เปิดนาน ${Math.round(dur)} วินาที · สูงสุด ${blow.peak_ntu} NTU`, now);
+    const head = { auto: '⛔ ปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน', max_open: '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด', manual: '✅ ปิดวาล์ว (สั่งเอง)' }[why];
+    ev('valve_close', why === 'auto' ? 'warning' : 'good', `${head}\nความขุ่น ${v} NTU · เปิดนาน ${Math.round(dur)} วินาที · สูงสุด ${blow.peak_ntu} NTU`, now);
     blow = null;
   }
 
@@ -438,15 +442,13 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     const k = Math.floor((t0 - ts) / 60000);
     const burst = (k > 95 && k < 101) || (k > 230 && k < 236) || (k > 300 && k < 303);
     const v = burst ? +(170 + Math.random() * 90).toFixed(1) : step(ts, true);
-    readings.push({ ts, ntu: v, valve: (k > 94 && k < 101) || (k > 229 && k < 236) || (k > 299 && k < 303) ? 1 : 0 });
+    readings.push({ ts, ntu: v, valve: !burst && k % 20 === 0 ? 1 : 0 });   // เปิด ~30 วิ ทุก 20 นาทีช่วงน้ำใส
   }
   ntu = 42;
-  ev('valve_open', 'warning', '🚰 เปิดวาล์วโบลว์ทิ้ง\nความขุ่น 182.4 NTU เกินมาตรฐาน 100 NTU', t0 - 303 * 60000);
-  ev('valve_close', 'good', '✅ ปิดวาล์ว น้ำกลับมาปกติ\nความขุ่น 61.2 NTU · เปิดนาน 210 วินาที', t0 - 299 * 60000);
-  ev('valve_open', 'warning', '🚰 เปิดวาล์วโบลว์ทิ้ง\nความขุ่น 211.0 NTU เกินมาตรฐาน 100 NTU', t0 - 236 * 60000);
-  ev('valve_close', 'good', '✅ ปิดวาล์ว น้ำกลับมาปกติ\nความขุ่น 58.9 NTU · เปิดนาน 392 วินาที', t0 - 229 * 60000);
-  ev('valve_open', 'warning', '🚰 เปิดวาล์วโบลว์ทิ้ง\nความขุ่น 195.7 NTU เกินมาตรฐาน 100 NTU', t0 - 101 * 60000);
-  ev('valve_close', 'good', '✅ ปิดวาล์ว น้ำกลับมาปกติ\nความขุ่น 63.0 NTU · เปิดนาน 377 วินาที', t0 - 94 * 60000);
+  ev('valve_open', 'good', '🚰 เปิดวาล์ว — น้ำใสอยู่ในมาตรฐาน\nความขุ่น 44.1 NTU (มาตรฐาน ≤ 100 NTU)', t0 - 240 * 60000);
+  ev('valve_close', 'good', '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด\nความขุ่น 46.0 NTU · เปิดนาน 30 วินาที', t0 - 240 * 60000 + 30000);
+  ev('valve_open', 'good', '🚰 เปิดวาล์ว — น้ำใสอยู่ในมาตรฐาน\nความขุ่น 41.7 NTU (มาตรฐาน ≤ 100 NTU)', t0 - 100 * 60000);
+  ev('valve_close', 'warning', '⛔ ปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน\nความขุ่น 176.3 NTU · เปิดนาน 22 วินาที', t0 - 100 * 60000 + 22000);
   ev('online', 'good', '📶 อุปกรณ์กลับมาออนไลน์ (โหมดเดโม)', t0);
 
   let cur = 42, lastRec = 0;
@@ -459,7 +461,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
   function status() {
     const now = Date.now(), above = cur > cfg.threshold_ntu;
     return { now, online: true,
-      device: { device_id: 'demo', last_seen: now - 800, ntu: cur, voltage: 3.9, valve, sensor_fault: 0, max_open_lock: 0,
+      device: { device_id: 'demo', last_seen: now - 800, ntu: cur, voltage: 3.9, valve, sensor_fault: 0, max_open_lock: lock ? 1 : 0,
         above_for_s: aboveSince ? Math.round((now - aboveSince) / 1000) : 0,
         normal_for_s: normalSince ? Math.round((now - normalSince) / 1000) : 0,
         rssi: -55, uptime_s: Math.round((now - t0) / 1000) + 3600, fw: 'demo', mode: cfg.mode },
@@ -583,7 +585,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       </div>
       <div>
         <h1>AquaGuard</h1>
-        <p class="sub">ระบบตรวจวัดความขุ่นน้ำ &amp; โบลว์ดาวน์อัตโนมัติ</p>
+        <p class="sub">ระบบตรวจวัดความขุ่นน้ำ &amp; ควบคุมวาล์วอัตโนมัติ</p>
       </div>
     </div>
     <div class="top-right">
@@ -611,8 +613,8 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
 
       <div class="plant-wrap">
         <svg id="plant" class="plant" viewBox="0 0 1200 430" role="img" aria-labelledby="plantTitle plantDesc">
-          <title id="plantTitle">แผนผังการไหลของน้ำผ่านเซ็นเซอร์วัดความขุ่นและวาล์วโบลว์ดาวน์</title>
-          <desc id="plantDesc">น้ำไหลจากซ้ายผ่านเซ็นเซอร์วัดความขุ่น ไปยังท่อน้ำใช้งาน และแยกลงท่อโบลว์ทิ้งผ่านวาล์วโซลินอยด์</desc>
+          <title id="plantTitle">แผนผังการไหลของน้ำผ่านเซ็นเซอร์วัดความขุ่นและวาล์วโซลินอยด์</title>
+          <desc id="plantDesc">น้ำไหลจากซ้ายผ่านเซ็นเซอร์วัดความขุ่น ไปยังท่อน้ำใช้งาน และแยกลงท่อจ่ายน้ำผ่านวาล์วโซลินอยด์ (เปิดเมื่อน้ำใส)</desc>
           <defs>
             <path id="pMain" d="M 40 200 H 1160" />
             <path id="pBranch" d="M 800 200 V 330 H 1060 V 395" />
@@ -647,7 +649,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
           <g id="partsMain" clip-path="url(#clipMain)"></g>
           <use href="#pMain" class="pipe-shine" />
 
-          <!-- ท่อแยกโบลว์ทิ้ง -->
+          <!-- ท่อแยกผ่านวาล์ว -->
           <use href="#pBranch" class="pipe-wall" />
           <path class="pipe-water" id="waterBranchA" d="M 800 200 V 330 H 935" />
           <path class="pipe-water branch-out" id="waterBranchB" d="M 935 330 H 1060 V 395" />
@@ -688,7 +690,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
             <text x="935" y="236" text-anchor="middle" class="p-small">12V</text>
             <g transform="translate(978 236)">
               <rect width="212" height="66" rx="16" class="badge" id="valveBadge" />
-              <text x="18" y="26" class="b-label">วาล์วโบลว์ ½″</text>
+              <text x="18" y="26" class="b-label">วาล์วโซลินอยด์ ½″</text>
               <text x="18" y="54" class="b-state" id="pValve">ปิด</text>
             </g>
           </g>
@@ -701,7 +703,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
               <circle cx="1068" cy="404" r="4" class="drop d2" />
               <circle cx="1060" cy="404" r="5" class="drop d3" />
             </g>
-            <text x="1022" y="410" text-anchor="end" class="p-small">ท่อโบลว์ทิ้ง</text>
+            <text x="1022" y="410" text-anchor="end" class="p-small">ท่อจ่ายน้ำ</text>
           </g>
           <text x="860" y="380" class="p-small" text-anchor="middle" id="pBranchTxt">น้ำนิ่ง (วาล์วปิด)</text>
         </svg>
@@ -735,12 +737,12 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       </div>
       <div class="timers">
         <div class="timer">
-          <div class="timer-label"><span>ขุ่นเกินต่อเนื่อง → เปิดวาล์ว</span><b id="aboveTxt">0/10 วิ</b></div>
-          <div class="bar"><i id="aboveBar" class="bar-fill warn"></i></div>
+          <div class="timer-label"><span>น้ำใส (≤ มาตรฐาน) ต่อเนื่อง → เปิดวาล์ว</span><b id="aboveTxt">0/10 วิ</b></div>
+          <div class="bar"><i id="aboveBar" class="bar-fill good"></i></div>
         </div>
         <div class="timer">
-          <div class="timer-label"><span>ปกติต่อเนื่อง → ปิดวาล์ว</span><b id="normalTxt">0/30 วิ</b></div>
-          <div class="bar"><i id="normalBar" class="bar-fill good"></i></div>
+          <div class="timer-label"><span>น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง → ปิดวาล์ว</span><b id="normalTxt">0/10 วิ</b></div>
+          <div class="bar"><i id="normalBar" class="bar-fill warn"></i></div>
         </div>
       </div>
     </section>
@@ -766,16 +768,16 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       <p class="muted small center">การสั่งงานด้วยมือต้องใช้รหัสผู้ดูแล · บูตใหม่บอร์ดกลับเป็นอัตโนมัติ</p>
     </section>
 
-    <!-- KPI การโบลว์ -->
+    <!-- KPI การเปิดวาล์ว -->
     <section class="card glass span-4 kpis">
-      <div class="card-head"><h2>จำนวนครั้งที่โบลว์น้ำออก</h2></div>
+      <div class="card-head"><h2>จำนวนครั้งที่เปิดวาล์ว</h2></div>
       <div class="kpi-grid">
         <div class="kpi"><span class="muted">วันนี้</span><strong id="kToday">-</strong><small id="kTodayT">-</small></div>
         <div class="kpi"><span class="muted">เดือนนี้</span><strong id="kMonth">-</strong><small id="kMonthT">-</small></div>
         <div class="kpi"><span class="muted">ปีนี้</span><strong id="kYear">-</strong><small id="kYearT">-</small></div>
         <div class="kpi"><span class="muted">ทั้งหมด</span><strong id="kTotal">-</strong><small>ครั้ง</small></div>
       </div>
-      <a class="link small" href="/api/export/blowdowns.csv"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> ดาวน์โหลดประวัติการโบลว์ (CSV)</a>
+      <a class="link small" href="/api/export/blowdowns.csv"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> ดาวน์โหลดประวัติการเปิดวาล์ว (CSV)</a>
     </section>
 
     <!-- กราฟเรียลไทม์ -->
@@ -814,17 +816,17 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
 
     <!-- รายวัน -->
     <section id="secStats" class="card glass span-6">
-      <div class="card-head"><h2>โบลว์น้ำออกรายวัน</h2><span class="muted small">30 วันล่าสุด</span></div>
-      <div class="chart-box"><canvas id="chartDaily" aria-label="จำนวนครั้งที่โบลว์น้ำออกรายวัน"></canvas></div>
+      <div class="card-head"><h2>เปิดวาล์วรายวัน</h2><span class="muted small">30 วันล่าสุด</span></div>
+      <div class="chart-box"><canvas id="chartDaily" aria-label="จำนวนครั้งที่เปิดวาล์วรายวัน"></canvas></div>
     </section>
 
     <!-- รายเดือน -->
     <section class="card glass span-6">
       <div class="card-head">
-        <h2>โบลว์น้ำออกรายเดือน</h2>
+        <h2>เปิดวาล์วรายเดือน</h2>
         <select id="yearSel" class="select" aria-label="เลือกปี"></select>
       </div>
-      <div class="chart-box"><canvas id="chartMonthly" aria-label="จำนวนครั้งที่โบลว์น้ำออกรายเดือน"></canvas></div>
+      <div class="chart-box"><canvas id="chartMonthly" aria-label="จำนวนครั้งที่เปิดวาล์วรายเดือน"></canvas></div>
     </section>
 
     <!-- สถิติน้ำขุ่นรายเดือน -->
@@ -842,7 +844,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       <div class="card-head"><h2>ตารางสรุปรายเดือน</h2></div>
       <div class="table-wrap">
         <table class="tbl">
-          <thead><tr><th>เดือน</th><th class="num">โบลว์ (ครั้ง)</th><th class="num">เปิดรวม (นาที)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย / สูงสุด</th></tr></thead>
+          <thead><tr><th>เดือน</th><th class="num">เปิดวาล์ว (ครั้ง)</th><th class="num">เปิดรวม (นาที)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย / สูงสุด</th></tr></thead>
           <tbody id="tblMonthly"></tbody>
         </table>
       </div>
@@ -853,7 +855,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       <div class="card-head"><h2>สรุปรายปี</h2></div>
       <div class="table-wrap">
         <table class="tbl">
-          <thead><tr><th>ปี</th><th class="num">โบลว์ (ครั้ง)</th><th class="num">เปิดรวม (ชม.)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย NTU</th></tr></thead>
+          <thead><tr><th>ปี</th><th class="num">เปิดวาล์ว (ครั้ง)</th><th class="num">เปิดรวม (ชม.)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย NTU</th></tr></thead>
           <tbody id="tblYearly"></tbody>
         </table>
       </div>
@@ -876,18 +878,18 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       <fieldset>
         <legend>เงื่อนไขการควบคุม</legend>
         <label>ค่ามาตรฐานความขุ่น (NTU)<input type="number" name="threshold_ntu" step="1" min="0" max="3000" required /></label>
-        <p class="muted small" id="thrHint">แนะนำ 50–1000 NTU (เซ็นเซอร์ SEN0189 + ADC ของ ESP32 คลาดได้ราว ±15 NTU — ต่ำกว่า 50 วาล์วอาจเปิดเองทั้งที่น้ำใส)</p>
+        <p class="muted small" id="thrHint">แนะนำ 50–1000 NTU (เซ็นเซอร์ SEN0189 + ADC ของ ESP32 คลาดได้ราว ±15 NTU — ต่ำกว่า 50 ค่าที่อ่านได้อาจแกว่งข้ามมาตรฐาน วาล์วจะเปิด/ปิดไม่นิ่ง)</p>
         <div class="row2">
-          <label>ขุ่นเกินต่อเนื่อง (วินาที) → เปิด<input type="number" name="open_delay_s" min="1" max="3600" required /></label>
-          <label>ปกติต่อเนื่อง (วินาที) → ปิด<input type="number" name="close_delay_s" min="1" max="3600" required /></label>
+          <label>น้ำใส (≤ มาตรฐาน) ต่อเนื่อง (วินาที) → เปิด<input type="number" name="open_delay_s" min="1" max="3600" required /></label>
+          <label>น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง (วินาที) → ปิด<input type="number" name="close_delay_s" min="1" max="3600" required /></label>
         </div>
-        <label>เปิดวาล์วนานสุด (วินาที, 0 = ไม่จำกัด)<input type="number" name="max_open_s" min="0" max="86400" required /></label>
+        <label>เปิดวาล์วนานสุด (วินาที, 0 = ไม่จำกัด · ครบแล้วปิดและรอน้ำขุ่นก่อนเปิดรอบใหม่)<input type="number" name="max_open_s" min="0" max="86400" required /></label>
       </fieldset>
 
       <fieldset>
         <legend>การแจ้งเตือน LINE OA</legend>
-        <label class="chk"><input type="checkbox" name="alert_on_open" /> แจ้งเมื่อเปิดวาล์ว (น้ำขุ่น)</label>
-        <label class="chk"><input type="checkbox" name="alert_on_close" /> แจ้งเมื่อปิดวาล์ว (น้ำกลับปกติ)</label>
+        <label class="chk"><input type="checkbox" name="alert_on_open" /> แจ้งเมื่อเปิดวาล์ว (น้ำใส)</label>
+        <label class="chk"><input type="checkbox" name="alert_on_close" /> แจ้งเมื่อปิดวาล์ว (น้ำขุ่น / ครบเวลาเปิด)</label>
         <label class="chk"><input type="checkbox" name="alert_offline" /> แจ้งเมื่ออุปกรณ์ออฟไลน์</label>
         <label>ส่งสรุปรายวันเวลา (ชั่วโมง 0–23, -1 = ปิด)<input type="number" name="daily_summary_hour" min="-1" max="23" required /></label>
         <div class="recips" id="recipList"></div>
@@ -1095,7 +1097,7 @@ function initCharts() {
   const barDs = (label) => ({ label, data: [], backgroundColor: C.s1, hoverBackgroundColor: '#8cc9ff', borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.9 });
 
   charts.daily = new Chart($('chartDaily'), {
-    type: 'bar', data: { labels: [], datasets: [barDs('โบลว์น้ำออก')] },
+    type: 'bar', data: { labels: [], datasets: [barDs('เปิดวาล์ว')] },
     options: baseOptions({
       y: { title: { display: true, text: 'ครั้ง', color: C.text2 } },
       plugins: { tooltip: { callbacks: {
@@ -1107,7 +1109,7 @@ function initCharts() {
   });
 
   charts.monthly = new Chart($('chartMonthly'), {
-    type: 'bar', data: { labels: TH_MONTH, datasets: [barDs('โบลว์น้ำออก')] },
+    type: 'bar', data: { labels: TH_MONTH, datasets: [barDs('เปิดวาล์ว')] },
     options: baseOptions({
       y: { title: { display: true, text: 'ครั้ง', color: C.text2 } },
       plugins: { tooltip: { callbacks: {
@@ -1193,15 +1195,15 @@ function renderPlant(s) {
   $('pSensorTxt').textContent = d.sensor_fault ? '✕ เซ็นเซอร์ผิดปกติ'
     : d.ntu == null ? 'รอข้อมูล…'
     : turbid ? `▲ ขุ่นเกินมาตรฐาน (${fmtNum(thr, 0)})` : `✓ อยู่ในมาตรฐาน (≤ ${fmtNum(thr, 0)})`;
-  $('pValve').textContent = d.valve ? 'เปิด · โบลว์น้ำ' : 'ปิด';
-  $('pBranchTxt').textContent = d.valve ? 'น้ำขุ่นถูกระบายทิ้ง ↓' : 'น้ำนิ่ง (วาล์วปิด)';
+  $('pValve').textContent = d.valve ? 'เปิด · น้ำไหลผ่าน' : 'ปิด';
+  $('pBranchTxt').textContent = d.valve ? 'น้ำใสไหลผ่านวาล์ว ↓' : 'น้ำนิ่ง (วาล์วปิด)';
 
   const flow = $('pcFlow');
   flow.className = `chip ${online ? 'on' : 'bad'}`;
   flow.querySelector('span').textContent = online ? 'น้ำกำลังไหล · ข้อมูลสด' : 'ออฟไลน์ · ภาพหยุดนิ่ง';
   const vc = $('pcValve');
   vc.className = `chip ${d.valve ? 'warn' : ''}`;
-  vc.querySelector('span').textContent = d.valve ? 'วาล์วเปิด · โบลว์น้ำออก' : 'วาล์วปิด';
+  vc.querySelector('span').textContent = d.valve ? 'วาล์วเปิด · น้ำไหลผ่าน' : 'วาล์วปิด';
 
   // สเกลความขุ่น
   const scaleMax = thr * 2;
@@ -1252,19 +1254,20 @@ function renderStatus(s) {
   else setTag(st, 'check', 'อยู่ในเกณฑ์มาตรฐาน', 'tag good');
 
   // timers
-  const above = Math.min(d.above_for_s || 0, cfg.open_delay_s), normal = Math.min(d.normal_for_s || 0, cfg.close_delay_s);
-  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : `${above}/${cfg.open_delay_s} วิ`;
-  $('aboveBar').style.width = `${d.valve ? 100 : (above / cfg.open_delay_s) * 100}%`;
-  $('normalTxt').textContent = d.valve ? `${normal}/${cfg.close_delay_s} วิ` : 'ปิดอยู่';
-  $('normalBar').style.width = `${d.valve ? (normal / cfg.close_delay_s) * 100 : 0}%`;
+  // เปิดเมื่อน้ำใส (≤ มาตรฐาน) ต่อเนื่อง open_delay_s · ปิดเมื่อน้ำขุ่น (> มาตรฐาน) ต่อเนื่อง close_delay_s
+  const clean = Math.min(d.normal_for_s || 0, cfg.open_delay_s), turbidFor = Math.min(d.above_for_s || 0, cfg.close_delay_s);
+  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : d.max_open_lock ? 'พัก (ครบเวลาเปิด)' : `${clean}/${cfg.open_delay_s} วิ`;
+  $('aboveBar').style.width = `${d.valve ? 100 : d.max_open_lock ? 0 : (clean / cfg.open_delay_s) * 100}%`;
+  $('normalTxt').textContent = d.valve || d.max_open_lock ? `${turbidFor}/${cfg.close_delay_s} วิ` : 'ปิดอยู่';
+  $('normalBar').style.width = `${d.valve || d.max_open_lock ? (turbidFor / cfg.close_delay_s) * 100 : 0}%`;
 
   // Valve
   $('valveBox').dataset.open = d.valve ? '1' : '0';
-  $('valveState').textContent = d.valve ? 'เปิด · กำลังโบลว์น้ำออก' : 'ปิด';
+  $('valveState').textContent = d.valve ? 'เปิด · น้ำใสไหลผ่าน' : 'ปิด';
   if (d.valve && s.open_blowdown) {
     $('valveSub').textContent = `เปิดมาแล้ว ${fmtDur((Date.now() - s.open_blowdown.start_ts) / 1000)} · สูงสุด ${fmtNum(s.open_blowdown.peak_ntu, 1)} NTU`;
   } else {
-    $('valveSub').textContent = d.max_open_lock ? 'ถูกตัดเพราะเปิดนานเกินกำหนด — รอค่ากลับปกติ' : 'รอค่าความขุ่นเกินมาตรฐาน';
+    $('valveSub').textContent = d.max_open_lock ? 'เปิดครบเวลาสูงสุดแล้ว — รอน้ำขุ่นครบเวลาปิดก่อนเปิดรอบใหม่' : 'รอน้ำใส (≤ มาตรฐาน) ต่อเนื่องเพื่อเปิด';
   }
   const modeLabel = { auto: 'อัตโนมัติ', open: 'บังคับเปิด', close: 'บังคับปิด' }[cfg.mode];
   $('modeTag').textContent = modeLabel;
@@ -1283,7 +1286,7 @@ function renderStatus(s) {
   $('iVolt').textContent = d.voltage ? `${fmtNum(d.voltage, 3)} V (น้ำสะอาด ${fmtNum(cfg.clean_voltage, 2)} V)` : '-';
   $('iRssi').textContent = d.rssi != null ? `${d.rssi} dBm ${d.rssi > -60 ? '(ดีมาก)' : d.rssi > -75 ? '(ปานกลาง)' : '(อ่อน)'}` : '-';
   $('iUp').textContent = d.uptime_s != null ? fmtDur(d.uptime_s) : '-';
-  $('iDelay').textContent = `ขุ่น ${cfg.open_delay_s} วิ → เปิด / ปกติ ${cfg.close_delay_s} วิ → ปิด`;
+  $('iDelay').textContent = `ใส ${cfg.open_delay_s} วิ → เปิด / ขุ่น ${cfg.close_delay_s} วิ → ปิด`;
   $('iMax').textContent = cfg.max_open_s ? fmtDur(cfg.max_open_s) : 'ปิดใช้งาน';
   $('iLine').textContent = s.line.enabled ? `เชื่อมต่อแล้ว · ผู้รับ ${s.line.recipients} ราย` : 'ยังไม่ได้ตั้งค่า';
   $('iSum').textContent = cfg.daily_summary_hour >= 0 ? `ทุกวัน ${pad(cfg.daily_summary_hour)}:00 น.` : 'ปิด';
@@ -1372,7 +1375,7 @@ function renderYearly(rows) {
   }
 }
 
-const EV_ICON = { valve_open: 'droplets', valve_close: 'circle-check-big', offline: 'wifi-off', online: 'wifi', sensor_fault: 'triangle-alert', sensor_ok: 'circle-check-big', max_open: 'octagon-x', daily_summary: 'chart-column', mode: 'wrench', reboot: 'rotate-cw' };
+const EV_ICON = { valve_open: 'droplets', valve_close: 'circle-check-big', offline: 'wifi-off', online: 'wifi', sensor_fault: 'triangle-alert', sensor_ok: 'circle-check-big', max_open: 'circle-alert', daily_summary: 'chart-column', mode: 'wrench', reboot: 'rotate-cw' };
 function renderEvents(rows) {
   const ul = $('eventList'); ul.replaceChildren();
   if (!rows.length) { ul.append(el('li', {}, el('span', { class: 'ev-icon' }, icon('info')), el('span', { class: 'ev-msg muted' }, 'ยังไม่มีเหตุการณ์'), el('span'))); return; }

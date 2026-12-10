@@ -1,6 +1,6 @@
 {
   "name": "turbidity-iot-server",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "IoT server + LINE OA alerts + spatial UI dashboard for ESP32 turbidity blowdown controller",
   "main": "server.js",
   "type": "commonjs",

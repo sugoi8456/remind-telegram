@@ -2,11 +2,11 @@
 (function () {
   sessionStorage.setItem('adminPw', 'demo');   // เดโม: ไม่ต้องใส่รหัสผู้ดูแล
   const STATS = {"daily":[{"day":"2026-11-09","blowdowns":0,"open_min":0,"avg_ntu":46.7,"max_ntu":69.3,"turbid_min":0},{"day":"2026-11-10","blowdowns":1,"open_min":3.8,"avg_ntu":44.2,"max_ntu":208.2,"turbid_min":3},{"day":"2026-11-11","blowdowns":0,"open_min":0,"avg_ntu":44.6,"max_ntu":69.5,"turbid_min":0},{"day":"2026-11-12","blowdowns":0,"open_min":0,"avg_ntu":45.3,"max_ntu":64.6,"turbid_min":0},{"day":"2026-11-13","blowdowns":2,"open_min":5.7,"avg_ntu":45.5,"max_ntu":326.8,"turbid_min":4.6},{"day":"2026-11-14","blowdowns":0,"open_min":0,"avg_ntu":44.4,"max_ntu":64.2,"turbid_min":0},{"day":"2026-11-15","blowdowns":0,"open_min":0,"avg_ntu":46.1,"max_ntu":65.1,"turbid_min":0},{"day":"2026-11-16","blowdowns":3,"open_min":12.5,"avg_ntu":45.7,"max_ntu":244.5,"turbid_min":10},{"day":"2026-11-17","blowdowns":0,"open_min":0,"avg_ntu":44.1,"max_ntu":62,"turbid_min":0},{"day":"2026-11-18","blowdowns":3,"open_min":7.8,"avg_ntu":44.4,"max_ntu":325.5,"turbid_min":6.3},{"day":"2026-11-19","blowdowns":1,"open_min":4.2,"avg_ntu":43.3,"max_ntu":209.4,"turbid_min":3.4},{"day":"2026-11-20","blowdowns":0,"open_min":0,"avg_ntu":45.4,"max_ntu":64.8,"turbid_min":0},{"day":"2026-11-21","blowdowns":0,"open_min":0,"avg_ntu":44.7,"max_ntu":66.3,"turbid_min":0},{"day":"2026-11-22","blowdowns":4,"open_min":14.8,"avg_ntu":46.3,"max_ntu":279.6,"turbid_min":11.8},{"day":"2026-11-23","blowdowns":2,"open_min":9.5,"avg_ntu":45.4,"max_ntu":281.2,"turbid_min":7.6},{"day":"2026-11-24","blowdowns":2,"open_min":7.6,"avg_ntu":45.8,"max_ntu":295.5,"turbid_min":6.1},{"day":"2026-11-25","blowdowns":1,"open_min":2.1,"avg_ntu":45.9,"max_ntu":194.3,"turbid_min":1.7},{"day":"2026-11-26","blowdowns":1,"open_min":3,"avg_ntu":46.1,"max_ntu":273.3,"turbid_min":2.4},{"day":"2026-11-27","blowdowns":3,"open_min":9.2,"avg_ntu":45.4,"max_ntu":276.7,"turbid_min":7.4},{"day":"2026-11-28","blowdowns":1,"open_min":1.6,"avg_ntu":43.7,"max_ntu":269,"turbid_min":1.3},{"day":"2026-11-29","blowdowns":1,"open_min":5.8,"avg_ntu":47.6,"max_ntu":303.4,"turbid_min":4.7},{"day":"2026-11-30","blowdowns":1,"open_min":1.6,"avg_ntu":46,"max_ntu":310.6,"turbid_min":1.3},{"day":"2026-12-01","blowdowns":5,"open_min":14.3,"avg_ntu":45.5,"max_ntu":313.8,"turbid_min":11.5},{"day":"2026-12-02","blowdowns":1,"open_min":5.1,"avg_ntu":46.2,"max_ntu":322.6,"turbid_min":4.1},{"day":"2026-12-03","blowdowns":0,"open_min":0,"avg_ntu":43.6,"max_ntu":68.6,"turbid_min":0},{"day":"2026-12-04","blowdowns":0,"open_min":0,"avg_ntu":45.1,"max_ntu":61,"turbid_min":0},{"day":"2026-12-05","blowdowns":0,"open_min":0,"avg_ntu":45.9,"max_ntu":66.8,"turbid_min":0},{"day":"2026-12-06","blowdowns":1,"open_min":2,"avg_ntu":46.5,"max_ntu":225.2,"turbid_min":1.6},{"day":"2026-12-07","blowdowns":1,"open_min":3.5,"avg_ntu":42.8,"max_ntu":283.6,"turbid_min":2.8},{"day":"2026-12-08","blowdowns":0,"open_min":0,"avg_ntu":44.8,"max_ntu":67.5,"turbid_min":0}],"monthly":{"2025":[{"month":"2025-01","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-02","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-03","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-04","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-05","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-06","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-07","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-08","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-09","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-10","blowdowns":0,"open_min":0,"avg_ntu":null,"min_ntu":null,"max_ntu":null,"turbid_hours":0},{"month":"2025-11","blowdowns":21,"open_min":75.4,"avg_ntu":44.7,"min_ntu":20,"max_ntu":319.7,"turbid_hours":1.01},{"month":"2025-12","blowdowns":15,"open_min":56.7,"avg_ntu":44.8,"min_ntu":20,"max_ntu":319.9,"turbid_hours":0.76}],"2026":[{"month":"2026-01","blowdowns":22,"open_min":58.3,"avg_ntu":44.6,"min_ntu":20,"max_ntu":326.7,"turbid_hours":0.78},{"month":"2026-02","blowdowns":28,"open_min":101.3,"avg_ntu":44.7,"min_ntu":20,"max_ntu":324.7,"turbid_hours":1.35},{"month":"2026-03","blowdowns":33,"open_min":100.8,"avg_ntu":44.8,"min_ntu":20,"max_ntu":328.5,"turbid_hours":1.34},{"month":"2026-04","blowdowns":31,"open_min":108.1,"avg_ntu":45.2,"min_ntu":20,"max_ntu":329.4,"turbid_hours":1.44},{"month":"2026-05","blowdowns":21,"open_min":80.7,"avg_ntu":44.8,"min_ntu":20.1,"max_ntu":327.5,"turbid_hours":1.08},{"month":"2026-06","blowdowns":58,"open_min":202.9,"avg_ntu":69.9,"min_ntu":45,"max_ntu":329.9,"turbid_hours":2.71},{"month":"2026-07","blowdowns":55,"open_min":200,"avg_ntu":69.9,"min_ntu":45,"max_ntu":326.9,"turbid_hours":2.67},{"month":"2026-08","blowdowns":76,"open_min":299.3,"avg_ntu":70.1,"min_ntu":45,"max_ntu":327.6,"turbid_hours":3.99},{"month":"2026-09","blowdowns":53,"open_min":179.1,"avg_ntu":69.8,"min_ntu":45.1,"max_ntu":329.7,"turbid_hours":2.39},{"month":"2026-10","blowdowns":47,"open_min":158.2,"avg_ntu":69.7,"min_ntu":45,"max_ntu":317.6,"turbid_hours":2.11},{"month":"2026-11","blowdowns":30,"open_min":107.1,"avg_ntu":45.3,"min_ntu":20,"max_ntu":326.8,"turbid_hours":1.43},{"month":"2026-12","blowdowns":8,"open_min":24.9,"avg_ntu":45.1,"min_ntu":20.2,"max_ntu":322.6,"turbid_hours":0.33}]},"yearly":[{"year":"2026","blowdowns":462,"open_hours":27.01,"avg_ntu":56.1,"max_ntu":329.9,"turbid_hours":21.61},{"year":"2025","blowdowns":36,"open_hours":2.2,"avg_ntu":44.8,"max_ntu":319.9,"turbid_hours":1.76}]};
-  const cfg = { threshold_ntu: 100, open_delay_s: 10, close_delay_s: 30, max_open_s: 900, clean_voltage: 4.2,
+  const cfg = { threshold_ntu: 100, open_delay_s: 10, close_delay_s: 10, max_open_s: 30, clean_voltage: 4.2,
     mode: 'auto', alert_on_open: 1, alert_on_close: 1, alert_offline: 1, daily_summary_hour: 18 };
   const fmt = (ts) => new Date(ts).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
   const readings = [], events = [];
-  let ntu = 40, spikeUntil = 0, valve = 0, aboveSince = 0, normalSince = 0, blow = null, nextSpike = Date.now() + 8000;
+  let ntu = 40, spikeUntil = 0, valve = 0, aboveSince = 0, normalSince = 0, lock = false, blow = null, nextSpike = Date.now() + 8000;
   const counts = { today: { count: 3, open_s: 640 }, month: { count: 8, open_s: 1497 }, year: { count: 462, open_s: 97247 }, total: 498 };
   function ev(type, level, message, ts = Date.now()) { events.unshift({ id: events.length + 1, ts, type, level, message }); }
 
@@ -19,13 +19,16 @@
     ntu = Math.max(0, ntu + (t - ntu) * 0.25 + (Math.random() - 0.5) * 6);
     const v = +ntu.toFixed(1);
     if (!quiet) {
+      if (cfg.mode !== 'auto') lock = false;
       if (cfg.mode === 'open' && !valve) open(now, v, 'manual');
       else if (cfg.mode === 'close' && valve) close(now, v, 'manual');
       else if (cfg.mode === 'auto') {
         const above = v > cfg.threshold_ntu;
         if (above) { normalSince = 0; aboveSince ||= now; } else { aboveSince = 0; normalSince ||= now; }
-        if (!valve && above && now - aboveSince >= cfg.open_delay_s * 1000) open(now, v, 'auto');
-        if (valve && !above && now - normalSince >= cfg.close_delay_s * 1000) close(now, v, 'auto');
+        // น้ำใส (≤ มาตรฐาน) ต่อเนื่อง → เปิด · น้ำขุ่นต่อเนื่อง → ปิด · เปิดครบ max_open → ปิดและพักจนน้ำขุ่น
+        if (!valve && !above && !lock && now - normalSince >= cfg.open_delay_s * 1000) open(now, v, 'auto');
+        if (above && now - aboveSince >= cfg.close_delay_s * 1000) { if (valve) close(now, v, 'auto'); lock = false; }
+        if (valve && cfg.max_open_s > 0 && now - blow.start_ts >= cfg.max_open_s * 1000) { close(now, v, 'max_open'); lock = true; }
       }
       if (blow) blow.peak_ntu = Math.max(blow.peak_ntu, v);
     }
@@ -33,13 +36,14 @@
   }
   function open(now, v, why) {
     valve = 1; blow = { start_ts: now, start_ntu: v, peak_ntu: v };
-    ev('valve_open', 'warning', `🚰 เปิดวาล์วโบลว์ทิ้ง${why === 'manual' ? ' (สั่งเอง)' : ''}\nความขุ่น ${v} NTU เกินมาตรฐาน ${cfg.threshold_ntu} NTU`, now);
+    ev('valve_open', 'good', `🚰 เปิดวาล์ว${why === 'manual' ? ' (สั่งเอง)' : ' — น้ำใสอยู่ในมาตรฐาน'}\nความขุ่น ${v} NTU (มาตรฐาน ≤ ${cfg.threshold_ntu} NTU)`, now);
   }
   function close(now, v, why) {
     const dur = (now - blow.start_ts) / 1000;
     valve = 0; counts.today.count++; counts.month.count++; counts.year.count++; counts.total++;
     counts.today.open_s += dur; counts.month.open_s += dur; counts.year.open_s += dur;
-    ev('valve_close', 'good', `✅ ปิดวาล์ว น้ำกลับมาปกติ${why === 'manual' ? ' (สั่งเอง)' : ''}\nความขุ่น ${v} NTU · เปิดนาน ${Math.round(dur)} วินาที · สูงสุด ${blow.peak_ntu} NTU`, now);
+    const head = { auto: '⛔ ปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน', max_open: '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด', manual: '✅ ปิดวาล์ว (สั่งเอง)' }[why];
+    ev('valve_close', why === 'auto' ? 'warning' : 'good', `${head}\nความขุ่น ${v} NTU · เปิดนาน ${Math.round(dur)} วินาที · สูงสุด ${blow.peak_ntu} NTU`, now);
     blow = null;
   }
 
@@ -49,15 +53,13 @@
     const k = Math.floor((t0 - ts) / 60000);
     const burst = (k > 95 && k < 101) || (k > 230 && k < 236) || (k > 300 && k < 303);
     const v = burst ? +(170 + Math.random() * 90).toFixed(1) : step(ts, true);
-    readings.push({ ts, ntu: v, valve: (k > 94 && k < 101) || (k > 229 && k < 236) || (k > 299 && k < 303) ? 1 : 0 });
+    readings.push({ ts, ntu: v, valve: !burst && k % 20 === 0 ? 1 : 0 });   // เปิด ~30 วิ ทุก 20 นาทีช่วงน้ำใส
   }
   ntu = 42;
-  ev('valve_open', 'warning', '🚰 เปิดวาล์วโบลว์ทิ้ง\nความขุ่น 182.4 NTU เกินมาตรฐาน 100 NTU', t0 - 303 * 60000);
-  ev('valve_close', 'good', '✅ ปิดวาล์ว น้ำกลับมาปกติ\nความขุ่น 61.2 NTU · เปิดนาน 210 วินาที', t0 - 299 * 60000);
-  ev('valve_open', 'warning', '🚰 เปิดวาล์วโบลว์ทิ้ง\nความขุ่น 211.0 NTU เกินมาตรฐาน 100 NTU', t0 - 236 * 60000);
-  ev('valve_close', 'good', '✅ ปิดวาล์ว น้ำกลับมาปกติ\nความขุ่น 58.9 NTU · เปิดนาน 392 วินาที', t0 - 229 * 60000);
-  ev('valve_open', 'warning', '🚰 เปิดวาล์วโบลว์ทิ้ง\nความขุ่น 195.7 NTU เกินมาตรฐาน 100 NTU', t0 - 101 * 60000);
-  ev('valve_close', 'good', '✅ ปิดวาล์ว น้ำกลับมาปกติ\nความขุ่น 63.0 NTU · เปิดนาน 377 วินาที', t0 - 94 * 60000);
+  ev('valve_open', 'good', '🚰 เปิดวาล์ว — น้ำใสอยู่ในมาตรฐาน\nความขุ่น 44.1 NTU (มาตรฐาน ≤ 100 NTU)', t0 - 240 * 60000);
+  ev('valve_close', 'good', '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด\nความขุ่น 46.0 NTU · เปิดนาน 30 วินาที', t0 - 240 * 60000 + 30000);
+  ev('valve_open', 'good', '🚰 เปิดวาล์ว — น้ำใสอยู่ในมาตรฐาน\nความขุ่น 41.7 NTU (มาตรฐาน ≤ 100 NTU)', t0 - 100 * 60000);
+  ev('valve_close', 'warning', '⛔ ปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน\nความขุ่น 176.3 NTU · เปิดนาน 22 วินาที', t0 - 100 * 60000 + 22000);
   ev('online', 'good', '📶 อุปกรณ์กลับมาออนไลน์ (โหมดเดโม)', t0);
 
   let cur = 42, lastRec = 0;
@@ -70,7 +72,7 @@
   function status() {
     const now = Date.now(), above = cur > cfg.threshold_ntu;
     return { now, online: true,
-      device: { device_id: 'demo', last_seen: now - 800, ntu: cur, voltage: 3.9, valve, sensor_fault: 0, max_open_lock: 0,
+      device: { device_id: 'demo', last_seen: now - 800, ntu: cur, voltage: 3.9, valve, sensor_fault: 0, max_open_lock: lock ? 1 : 0,
         above_for_s: aboveSince ? Math.round((now - aboveSince) / 1000) : 0,
         normal_for_s: normalSince ? Math.round((now - normalSince) / 1000) : 0,
         rssi: -55, uptime_s: Math.round((now - t0) / 1000) + 3600, fw: 'demo', mode: cfg.mode },

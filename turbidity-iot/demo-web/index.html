@@ -78,7 +78,7 @@
       </div>
       <div>
         <h1>AquaGuard</h1>
-        <p class="sub">ระบบตรวจวัดความขุ่นน้ำ &amp; โบลว์ดาวน์อัตโนมัติ</p>
+        <p class="sub">ระบบตรวจวัดความขุ่นน้ำ &amp; ควบคุมวาล์วอัตโนมัติ</p>
       </div>
     </div>
     <div class="top-right">
@@ -106,8 +106,8 @@
 
       <div class="plant-wrap">
         <svg id="plant" class="plant" viewBox="0 0 1200 430" role="img" aria-labelledby="plantTitle plantDesc">
-          <title id="plantTitle">แผนผังการไหลของน้ำผ่านเซ็นเซอร์วัดความขุ่นและวาล์วโบลว์ดาวน์</title>
-          <desc id="plantDesc">น้ำไหลจากซ้ายผ่านเซ็นเซอร์วัดความขุ่น ไปยังท่อน้ำใช้งาน และแยกลงท่อโบลว์ทิ้งผ่านวาล์วโซลินอยด์</desc>
+          <title id="plantTitle">แผนผังการไหลของน้ำผ่านเซ็นเซอร์วัดความขุ่นและวาล์วโซลินอยด์</title>
+          <desc id="plantDesc">น้ำไหลจากซ้ายผ่านเซ็นเซอร์วัดความขุ่น ไปยังท่อน้ำใช้งาน และแยกลงท่อจ่ายน้ำผ่านวาล์วโซลินอยด์ (เปิดเมื่อน้ำใส)</desc>
           <defs>
             <path id="pMain" d="M 40 200 H 1160" />
             <path id="pBranch" d="M 800 200 V 330 H 1060 V 395" />
@@ -142,7 +142,7 @@
           <g id="partsMain" clip-path="url(#clipMain)"></g>
           <use href="#pMain" class="pipe-shine" />
 
-          <!-- ท่อแยกโบลว์ทิ้ง -->
+          <!-- ท่อแยกผ่านวาล์ว -->
           <use href="#pBranch" class="pipe-wall" />
           <path class="pipe-water" id="waterBranchA" d="M 800 200 V 330 H 935" />
           <path class="pipe-water branch-out" id="waterBranchB" d="M 935 330 H 1060 V 395" />
@@ -183,7 +183,7 @@
             <text x="935" y="236" text-anchor="middle" class="p-small">12V</text>
             <g transform="translate(978 236)">
               <rect width="212" height="66" rx="16" class="badge" id="valveBadge" />
-              <text x="18" y="26" class="b-label">วาล์วโบลว์ ½″</text>
+              <text x="18" y="26" class="b-label">วาล์วโซลินอยด์ ½″</text>
               <text x="18" y="54" class="b-state" id="pValve">ปิด</text>
             </g>
           </g>
@@ -196,7 +196,7 @@
               <circle cx="1068" cy="404" r="4" class="drop d2" />
               <circle cx="1060" cy="404" r="5" class="drop d3" />
             </g>
-            <text x="1022" y="410" text-anchor="end" class="p-small">ท่อโบลว์ทิ้ง</text>
+            <text x="1022" y="410" text-anchor="end" class="p-small">ท่อจ่ายน้ำ</text>
           </g>
           <text x="860" y="380" class="p-small" text-anchor="middle" id="pBranchTxt">น้ำนิ่ง (วาล์วปิด)</text>
         </svg>
@@ -230,12 +230,12 @@
       </div>
       <div class="timers">
         <div class="timer">
-          <div class="timer-label"><span>ขุ่นเกินต่อเนื่อง → เปิดวาล์ว</span><b id="aboveTxt">0/10 วิ</b></div>
-          <div class="bar"><i id="aboveBar" class="bar-fill warn"></i></div>
+          <div class="timer-label"><span>น้ำใส (≤ มาตรฐาน) ต่อเนื่อง → เปิดวาล์ว</span><b id="aboveTxt">0/10 วิ</b></div>
+          <div class="bar"><i id="aboveBar" class="bar-fill good"></i></div>
         </div>
         <div class="timer">
-          <div class="timer-label"><span>ปกติต่อเนื่อง → ปิดวาล์ว</span><b id="normalTxt">0/30 วิ</b></div>
-          <div class="bar"><i id="normalBar" class="bar-fill good"></i></div>
+          <div class="timer-label"><span>น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง → ปิดวาล์ว</span><b id="normalTxt">0/10 วิ</b></div>
+          <div class="bar"><i id="normalBar" class="bar-fill warn"></i></div>
         </div>
       </div>
     </section>
@@ -261,16 +261,16 @@
       <p class="muted small center">การสั่งงานด้วยมือต้องใช้รหัสผู้ดูแล · บูตใหม่บอร์ดกลับเป็นอัตโนมัติ</p>
     </section>
 
-    <!-- KPI การโบลว์ -->
+    <!-- KPI การเปิดวาล์ว -->
     <section class="card glass span-4 kpis">
-      <div class="card-head"><h2>จำนวนครั้งที่โบลว์น้ำออก</h2></div>
+      <div class="card-head"><h2>จำนวนครั้งที่เปิดวาล์ว</h2></div>
       <div class="kpi-grid">
         <div class="kpi"><span class="muted">วันนี้</span><strong id="kToday">-</strong><small id="kTodayT">-</small></div>
         <div class="kpi"><span class="muted">เดือนนี้</span><strong id="kMonth">-</strong><small id="kMonthT">-</small></div>
         <div class="kpi"><span class="muted">ปีนี้</span><strong id="kYear">-</strong><small id="kYearT">-</small></div>
         <div class="kpi"><span class="muted">ทั้งหมด</span><strong id="kTotal">-</strong><small>ครั้ง</small></div>
       </div>
-      <a class="link small" href="/api/export/blowdowns.csv"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> ดาวน์โหลดประวัติการโบลว์ (CSV)</a>
+      <a class="link small" href="/api/export/blowdowns.csv"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> ดาวน์โหลดประวัติการเปิดวาล์ว (CSV)</a>
     </section>
 
     <!-- กราฟเรียลไทม์ -->
@@ -309,17 +309,17 @@
 
     <!-- รายวัน -->
     <section id="secStats" class="card glass span-6">
-      <div class="card-head"><h2>โบลว์น้ำออกรายวัน</h2><span class="muted small">30 วันล่าสุด</span></div>
-      <div class="chart-box"><canvas id="chartDaily" aria-label="จำนวนครั้งที่โบลว์น้ำออกรายวัน"></canvas></div>
+      <div class="card-head"><h2>เปิดวาล์วรายวัน</h2><span class="muted small">30 วันล่าสุด</span></div>
+      <div class="chart-box"><canvas id="chartDaily" aria-label="จำนวนครั้งที่เปิดวาล์วรายวัน"></canvas></div>
     </section>
 
     <!-- รายเดือน -->
     <section class="card glass span-6">
       <div class="card-head">
-        <h2>โบลว์น้ำออกรายเดือน</h2>
+        <h2>เปิดวาล์วรายเดือน</h2>
         <select id="yearSel" class="select" aria-label="เลือกปี"></select>
       </div>
-      <div class="chart-box"><canvas id="chartMonthly" aria-label="จำนวนครั้งที่โบลว์น้ำออกรายเดือน"></canvas></div>
+      <div class="chart-box"><canvas id="chartMonthly" aria-label="จำนวนครั้งที่เปิดวาล์วรายเดือน"></canvas></div>
     </section>
 
     <!-- สถิติน้ำขุ่นรายเดือน -->
@@ -337,7 +337,7 @@
       <div class="card-head"><h2>ตารางสรุปรายเดือน</h2></div>
       <div class="table-wrap">
         <table class="tbl">
-          <thead><tr><th>เดือน</th><th class="num">โบลว์ (ครั้ง)</th><th class="num">เปิดรวม (นาที)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย / สูงสุด</th></tr></thead>
+          <thead><tr><th>เดือน</th><th class="num">เปิดวาล์ว (ครั้ง)</th><th class="num">เปิดรวม (นาที)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย / สูงสุด</th></tr></thead>
           <tbody id="tblMonthly"></tbody>
         </table>
       </div>
@@ -348,7 +348,7 @@
       <div class="card-head"><h2>สรุปรายปี</h2></div>
       <div class="table-wrap">
         <table class="tbl">
-          <thead><tr><th>ปี</th><th class="num">โบลว์ (ครั้ง)</th><th class="num">เปิดรวม (ชม.)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย NTU</th></tr></thead>
+          <thead><tr><th>ปี</th><th class="num">เปิดวาล์ว (ครั้ง)</th><th class="num">เปิดรวม (ชม.)</th><th class="num">ขุ่นเกิน (ชม.)</th><th class="num">เฉลี่ย NTU</th></tr></thead>
           <tbody id="tblYearly"></tbody>
         </table>
       </div>
@@ -371,18 +371,18 @@
       <fieldset>
         <legend>เงื่อนไขการควบคุม</legend>
         <label>ค่ามาตรฐานความขุ่น (NTU)<input type="number" name="threshold_ntu" step="1" min="0" max="3000" required /></label>
-        <p class="muted small" id="thrHint">แนะนำ 50–1000 NTU (เซ็นเซอร์ SEN0189 + ADC ของ ESP32 คลาดได้ราว ±15 NTU — ต่ำกว่า 50 วาล์วอาจเปิดเองทั้งที่น้ำใส)</p>
+        <p class="muted small" id="thrHint">แนะนำ 50–1000 NTU (เซ็นเซอร์ SEN0189 + ADC ของ ESP32 คลาดได้ราว ±15 NTU — ต่ำกว่า 50 ค่าที่อ่านได้อาจแกว่งข้ามมาตรฐาน วาล์วจะเปิด/ปิดไม่นิ่ง)</p>
         <div class="row2">
-          <label>ขุ่นเกินต่อเนื่อง (วินาที) → เปิด<input type="number" name="open_delay_s" min="1" max="3600" required /></label>
-          <label>ปกติต่อเนื่อง (วินาที) → ปิด<input type="number" name="close_delay_s" min="1" max="3600" required /></label>
+          <label>น้ำใส (≤ มาตรฐาน) ต่อเนื่อง (วินาที) → เปิด<input type="number" name="open_delay_s" min="1" max="3600" required /></label>
+          <label>น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง (วินาที) → ปิด<input type="number" name="close_delay_s" min="1" max="3600" required /></label>
         </div>
-        <label>เปิดวาล์วนานสุด (วินาที, 0 = ไม่จำกัด)<input type="number" name="max_open_s" min="0" max="86400" required /></label>
+        <label>เปิดวาล์วนานสุด (วินาที, 0 = ไม่จำกัด · ครบแล้วปิดและรอน้ำขุ่นก่อนเปิดรอบใหม่)<input type="number" name="max_open_s" min="0" max="86400" required /></label>
       </fieldset>
 
       <fieldset>
         <legend>การแจ้งเตือน LINE OA</legend>
-        <label class="chk"><input type="checkbox" name="alert_on_open" /> แจ้งเมื่อเปิดวาล์ว (น้ำขุ่น)</label>
-        <label class="chk"><input type="checkbox" name="alert_on_close" /> แจ้งเมื่อปิดวาล์ว (น้ำกลับปกติ)</label>
+        <label class="chk"><input type="checkbox" name="alert_on_open" /> แจ้งเมื่อเปิดวาล์ว (น้ำใส)</label>
+        <label class="chk"><input type="checkbox" name="alert_on_close" /> แจ้งเมื่อปิดวาล์ว (น้ำขุ่น / ครบเวลาเปิด)</label>
         <label class="chk"><input type="checkbox" name="alert_offline" /> แจ้งเมื่ออุปกรณ์ออฟไลน์</label>
         <label>ส่งสรุปรายวันเวลา (ชั่วโมง 0–23, -1 = ปิด)<input type="number" name="daily_summary_hour" min="-1" max="23" required /></label>
         <div class="recips" id="recipList"></div>

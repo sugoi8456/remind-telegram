@@ -13,8 +13,8 @@ enum class Mode : uint8_t { Auto, Open, Close };
 
 struct Settings {
   float    thresholdNtu;   // ค่ามาตรฐานความขุ่น (NTU)
-  uint32_t openDelayS;     // ขุ่นเกินต่อเนื่องกี่วินาที → เปิดวาล์ว
-  uint32_t closeDelayS;    // ปกติต่อเนื่องกี่วินาที → ปิดวาล์ว
+  uint32_t openDelayS;     // NTU ≤ มาตรฐาน (น้ำใส) ต่อเนื่องกี่วินาที → เปิดวาล์ว
+  uint32_t closeDelayS;    // NTU > มาตรฐาน (น้ำขุ่น) ต่อเนื่องกี่วินาที → ปิดวาล์ว
   uint32_t maxOpenS;       // เปิดนานสุด (0 = ไม่จำกัด) เฉพาะโหมดอัตโนมัติ
   float    cleanVoltage;   // แรงดันเซ็นเซอร์ในน้ำสะอาด (คาลิเบรต)
   Mode     mode;
@@ -110,16 +110,18 @@ class Controller {
       close("fault");                                  // ไม่เชื่อค่าเซ็นเซอร์ที่เสีย → ปิดวาล์วไว้ก่อน
     } else if (filled_ > 0) {
       // --- โหมดอัตโนมัติ: นับเวลาต่อเนื่อง ---
+      //   NTU ≤ มาตรฐาน (น้ำใส)  ต่อเนื่อง openDelayS  → เปิดวาล์ว
+      //   NTU > มาตรฐาน (น้ำขุ่น) ต่อเนื่อง closeDelayS → ปิดวาล์ว
       bool above = ntu_ > s.thresholdNtu;
       if (above) { hasNormal_ = false; if (!hasAbove_)  { hasAbove_ = true;  aboveSince_ = now; } }
       else       { hasAbove_  = false; if (!hasNormal_) { hasNormal_ = true; normalSince_ = now; } }
 
-      if (!valveOpen_ && above && !maxOpenLock_ && now - aboveSince_ >= s.openDelayS * 1000UL) {
+      if (!valveOpen_ && !above && !maxOpenLock_ && now - normalSince_ >= s.openDelayS * 1000UL) {
         open(now, "auto");
       }
-      if (!above && now - normalSince_ >= s.closeDelayS * 1000UL) {
+      if (above && now - aboveSince_ >= s.closeDelayS * 1000UL) {
         if (valveOpen_) close("auto");
-        maxOpenLock_ = false;                          // ปลดล็อกเมื่อค่ากลับปกติครบเวลา
+        maxOpenLock_ = false;                          // ปลดล็อกเมื่อน้ำขุ่นครบเวลาปิด (รอบใหม่เปิดได้อีก)
       }
       // --- ป้องกันวาล์วค้างเปิด ---
       if (valveOpen_ && s.maxOpenS > 0 && now - openedAt_ >= s.maxOpenS * 1000UL) {
