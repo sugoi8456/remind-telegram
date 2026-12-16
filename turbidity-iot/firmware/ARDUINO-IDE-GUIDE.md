@@ -130,3 +130,37 @@ V=4.192 NTU=30.4 valve=OPEN above=0s normal=12s
 **อีกวิธี (ไม่ต้องใช้โปรแกรมนี้):** Arduino IDE → **Tools → Erase All Flash Before Sketch Upload → Enabled** แล้วอัปโหลด `turbidity_valve.ino` ที่แก้ `secrets.h` เป็น Wi-Fi ใหม่แล้ว — ลบทุกอย่างในบอร์ดก่อนลงโปรแกรม (อย่าลืมตั้งกลับเป็น Disabled ภายหลัง)
 
 > ค่าบนเซิร์ฟเวอร์/หน้าเว็บไม่ถูกลบ — เมื่อบอร์ดกลับมาออนไลน์จะรับค่าตั้งจากเว็บไปใช้ตามเดิม
+
+## 10. ล้างบอร์ดทั้งหมด — ทั้งโปรแกรมและค่าตั้ง (บอร์ดเปล่าเหมือนใหม่)
+
+ลบ **ทุกอย่าง** ในแฟลชของ ESP32: โปรแกรมเดิม, ค่าตั้งวาล์ว (NTU, เวลา, คาลิเบรต, โหมด), Wi-Fi ที่จำไว้
+(ถอดไฟ 12V ของวาล์วออกก่อนก็ได้เพื่อความปลอดภัย — ระหว่างล้างวาล์วจะปิดอยู่แล้ว)
+
+**วิธี A — Arduino IDE (ง่ายสุด แนะนำ)**
+1. เปิด `firmware/blank_esp32/blank_esp32.ino`
+2. **Tools → Erase All Flash Before Sketch Upload → Enabled**
+3. Board `ESP32 Dev Module` + Port ถูกต้อง → **Upload** (ถ้าขึ้น `Connecting....` นาน ให้กดปุ่ม BOOT ค้างไว้จนเริ่มเขียน)
+4. Serial Monitor 115200 ต้องขึ้น:
+   ```
+   [OK] ไม่มีค่าตั้งระบบวาล์ว (NTU/เวลา/คาลิเบรต/โหมด)
+   [OK] ไม่มี Wi-Fi ที่จำไว้
+   ผล: บอร์ดสะอาด — ไม่มีโปรแกรม/ค่าตั้งเดิมเหลืออยู่
+   ```
+5. ตั้ง **Erase All Flash Before Sketch Upload → Disabled** กลับ (ไม่อย่างนั้นทุกครั้งที่อัปโหลดจะล้างค่าตั้งทิ้ง)
+
+**วิธี B — คำสั่ง esptool (Command Prompt)** — esptool มากับ Arduino IDE อยู่แล้ว
+```
+cd %LOCALAPPDATA%\Arduino15\packages\esp32\tools\esptool_py
+dir
+cd <ชื่อโฟลเดอร์เวอร์ชันที่เห็น>
+esptool.exe --chip esp32 --port COM3 erase_flash
+```
+(เปลี่ยน `COM3` เป็นพอร์ตของบอร์ด · macOS/Linux: `~/Library/Arduino15/...` หรือ `~/.arduino15/...` และใช้ `./esptool`)
+ขึ้น `Chip erase completed successfully` = เสร็จ · บอร์ดจะว่างจริง ๆ — Serial Monitor จะขึ้น `invalid header: 0xffffffff` วนซ้ำ ซึ่ง**ปกติ** เพราะไม่มีโปรแกรมแล้ว
+
+**วิธี C — ผ่านเว็บเบราว์เซอร์ (ไม่ต้องลงโปรแกรม)**
+เปิด `https://espressif.github.io/esptool-js/` ด้วย Chrome/Edge (เครื่องมือทางการของ Espressif) → Baudrate 115200 → **Connect** → เลือกพอร์ต → **Erase Flash** → รอขึ้นว่าเสร็จ → **Disconnect** (ต้องปิด Serial Monitor ใน Arduino IDE ก่อน)
+
+**เริ่มระบบใหม่หลังล้าง:** ใส่ค่าใน `turbidity_valve/secrets.h` (หัวข้อ 3) → อัปโหลด `turbidity_valve.ino` (หัวข้อ 4) — บอร์ดจะใช้ค่าเริ่มต้น 100 NTU · เปิด 10 วิ · ปิด 10 วิ · เปิดนานสุด 30 วิ แล้วรับค่าจากหน้าเว็บเมื่อออนไลน์
+
+> การล้างบอร์ดไม่ลบข้อมูลบนเซิร์ฟเวอร์ (ประวัติ, สถิติ, ค่าตั้งบนเว็บ) — ถ้าต้องการล้างฝั่งเว็บด้วย ให้ปิดเซิร์ฟเวอร์แล้วลบไฟล์ `server/data/` (ฐานข้อมูล SQLite) จากนั้นเปิดใหม่
