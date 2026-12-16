@@ -88,23 +88,35 @@ int main() {
     run(c, s, CLEAR, 5);
     CHECK(!c.valveOpen(), "ใสครบ 10 วิต่อเนื่องแล้วปิด"); }
 
-  std::printf("[7] เปิดครบ max_open 30 วิ → ปิดและล็อก จนน้ำใสครบเวลาปิด\n");
+  std::printf("[7] เปิดครบ max_open 30 วิ → ปิด แล้ววัดความขุ่นใหม่ตามหลักการเดิม\n");
   { reset(); Controller c(onEvent); Settings s = defaults();
     run(c, s, TURBID, 12);
     CHECK(c.valveOpen(), "เปิดแล้ว");
     run(c, s, TURBID, 28);
     CHECK(c.valveOpen(), "เปิด 29.5 วิ ยังไม่ครบ 30");
     run(c, s, TURBID, 3);
-    CHECK(!c.valveOpen() && c.maxOpenLock(), "ครบ 30 วิ ปิดและล็อก");
+    CHECK(!c.valveOpen() && c.maxOpenLock(), "ครบ 30 วิ ปิด และเข้าสถานะวัดใหม่");
     CHECK(count("max_open") == 1 && count("valve_close") == 1, "แจ้ง max_open + valve_close");
-    run(c, s, TURBID, 120);
-    CHECK(!c.valveOpen() && count("valve_open") == 1, "ล็อกอยู่ ไม่เปิดซ้ำแม้น้ำยังขุ่น");
-    run(c, s, CLEAR, 9);
-    CHECK(c.maxOpenLock(), "ใสยังไม่ครบเวลาปิด ยังล็อกอยู่");
-    run(c, s, CLEAR, 3);
-    CHECK(!c.maxOpenLock() && !c.valveOpen(), "ใสครบเวลาปิด → ปลดล็อก (วาล์วยังปิด)");
-    run(c, s, TURBID, 12);
-    CHECK(c.valveOpen() && count("valve_open") == 2, "ปลดล็อกแล้ว น้ำขุ่นครบเวลา เปิดรอบใหม่ได้"); }
+    CHECK(c.aboveForS(gNow) <= 3, "ตัวนับเวลาขุ่นเริ่มนับใหม่หลังปิด");
+    run(c, s, TURBID, 7);
+    CHECK(!c.valveOpen() && count("valve_open") == 1, "วัดใหม่ยังไม่ครบ 10 วิ ยังไม่เปิด");
+    run(c, s, TURBID, 4);
+    CHECK(c.valveOpen() && count("valve_open") == 2 && !c.maxOpenLock(), "ยังขุ่นครบ 10 วิ → เปิดรอบใหม่");
+    run(c, s, TURBID, 31);
+    CHECK(!c.valveOpen() && count("max_open") == 2, "รอบที่ 2 เปิดครบ 30 วิ ปิดอีกครั้ง");
+    run(c, s, CLEAR, 12);
+    CHECK(!c.valveOpen() && !c.maxOpenLock() && count("valve_open") == 2, "วัดใหม่แล้วน้ำใส → ปิดค้าง จบรอบ");
+    run(c, s, CLEAR, 60);
+    CHECK(!c.valveOpen(), "น้ำใสต่อไป วาล์วยังปิด"); }
+
+  std::printf("[7b] หลังครบเวลาเปิด ขุ่นสลับใสสั้น ๆ → ไม่เปิดซ้ำ\n");
+  { reset(); Controller c(onEvent); Settings s = defaults();
+    run(c, s, TURBID, 12); run(c, s, TURBID, 31);
+    CHECK(!c.valveOpen() && count("max_open") == 1, "ปิดเพราะครบ 30 วิ");
+    run(c, s, CLEAR, 3); run(c, s, TURBID, 7); run(c, s, CLEAR, 3); run(c, s, TURBID, 7);
+    CHECK(!c.valveOpen() && count("valve_open") == 1, "ขุ่นไม่ต่อเนื่องครบ 10 วิ ไม่เปิด");
+    run(c, s, TURBID, 5);                                // + ~1.5 วิ ของ median filter หลังเปลี่ยนจากใส
+    CHECK(c.valveOpen(), "ขุ่นต่อเนื่องครบ 10 วิ เปิด"); }
 
   std::printf("[8] เซ็นเซอร์หลุด → ปิดวาล์ว, กลับมาปกติ → แจ้ง\n");
   { reset(); Controller c(onEvent); Settings s = defaults();

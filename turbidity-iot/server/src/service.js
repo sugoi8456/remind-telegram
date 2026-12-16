@@ -98,7 +98,7 @@ function handleDeviceEvent(ev, ts, cfg) {
     case 'max_open':
       notify('max_open', 'warning',
         `⏱ วาล์วเปิดครบ ${fmtDuration(cfg.max_open_s)} (เวลาสูงสุด) ระบบปิดวาล์วแล้ว\n` +
-        `ความขุ่นตอนนี้ ${ntu ?? '-'} NTU — จะเปิดรอบใหม่ได้หลังน้ำใสอยู่ในมาตรฐานครบ ${fmtDuration(cfg.close_delay_s)}\nเวลา: ${fmtThai(ts)}`);
+        `ความขุ่นตอนนี้ ${ntu ?? '-'} NTU — เริ่มวัดความขุ่นใหม่: ถ้ายังขุ่นต่อเนื่อง ${fmtDuration(cfg.open_delay_s)} จะเปิดรอบใหม่\nเวลา: ${fmtThai(ts)}`);
       break;
     case 'sensor_fault':
       notify('sensor_fault', 'critical',

@@ -1,6 +1,6 @@
 // จำลองบอร์ด ESP32 (ใช้ทดสอบเซิร์ฟเวอร์/เว็บ/LINE โดยไม่ต้องมีฮาร์ดแวร์)
 // ใช้ตรรกะเดียวกับเฟิร์มแวร์: น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง open_delay_s → เปิด, น้ำใสต่อเนื่อง close_delay_s → ปิด,
-// เปิดครบ max_open_s → ปิดและล็อกจนน้ำใสครบ close_delay_s
+// เปิดครบ max_open_s → ปิด แล้วเริ่มนับเวลาใหม่ (ยังขุ่นครบ open_delay_s → เปิดรอบใหม่)
 //   SERVER_URL=http://localhost:3000 DEVICE_KEY=xxx node tools/simulate.js
 require('dotenv').config();
 
@@ -39,13 +39,13 @@ function step() {
   else if (cfg.mode === 'auto') {
     const above = v > cfg.threshold_ntu;
     if (above) { normalSince = 0; aboveSince ||= now; } else { aboveSince = 0; normalSince ||= now; }
-    if (!valve && above && !lock && now - aboveSince >= cfg.open_delay_s * 1000) { valve = true; openedAt = now; push('valve_open', 'auto', v); }
+    if (!valve && above && now - aboveSince >= cfg.open_delay_s * 1000) { valve = true; lock = false; openedAt = now; push('valve_open', 'auto', v); }
     if (!above && now - normalSince >= cfg.close_delay_s * 1000) {
       if (valve) { valve = false; push('valve_close', 'auto', v); }
       lock = false;
     }
     if (valve && cfg.max_open_s > 0 && now - openedAt >= cfg.max_open_s * 1000) {
-      valve = false; lock = true; push('valve_close', 'max_open', v); push('max_open', 'max_open', v);
+      valve = false; lock = true; aboveSince = normalSince = 0; push('valve_close', 'max_open', v); push('max_open', 'max_open', v);
     }
   }
   return v;

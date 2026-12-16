@@ -342,8 +342,8 @@ function renderStatus(s) {
   // timers
   // เปิดเมื่อน้ำขุ่น (> มาตรฐาน) ต่อเนื่อง open_delay_s · ปิดเมื่อน้ำใส (≤ มาตรฐาน) ต่อเนื่อง close_delay_s
   const turbidFor = Math.min(d.above_for_s || 0, cfg.open_delay_s), clean = Math.min(d.normal_for_s || 0, cfg.close_delay_s);
-  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : d.max_open_lock ? 'พัก (ครบเวลาเปิด)' : `${turbidFor}/${cfg.open_delay_s} วิ`;
-  $('aboveBar').style.width = `${d.valve ? 100 : d.max_open_lock ? 0 : (turbidFor / cfg.open_delay_s) * 100}%`;
+  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : `${turbidFor}/${cfg.open_delay_s} วิ${d.max_open_lock ? ' (วัดใหม่)' : ''}`;
+  $('aboveBar').style.width = `${d.valve ? 100 : (turbidFor / cfg.open_delay_s) * 100}%`;
   $('normalTxt').textContent = d.valve || d.max_open_lock ? `${clean}/${cfg.close_delay_s} วิ` : 'ปิดอยู่';
   $('normalBar').style.width = `${d.valve || d.max_open_lock ? (clean / cfg.close_delay_s) * 100 : 0}%`;
 
@@ -353,7 +353,7 @@ function renderStatus(s) {
   if (d.valve && s.open_blowdown) {
     $('valveSub').textContent = `เปิดมาแล้ว ${fmtDur((Date.now() - s.open_blowdown.start_ts) / 1000)} · สูงสุด ${fmtNum(s.open_blowdown.peak_ntu, 1)} NTU`;
   } else {
-    $('valveSub').textContent = d.max_open_lock ? 'เปิดครบเวลาสูงสุดแล้ว — รอน้ำใสครบเวลาปิดก่อนเปิดรอบใหม่' : 'เปิดเมื่อน้ำขุ่น (> มาตรฐาน) ต่อเนื่อง';
+    $('valveSub').textContent = d.max_open_lock ? `เปิดครบเวลาสูงสุดแล้ว — กำลังวัดความขุ่นใหม่ (ขุ่นต่อเนื่อง ${cfg.open_delay_s} วิ → เปิดรอบใหม่)` : 'เปิดเมื่อน้ำขุ่น (> มาตรฐาน) ต่อเนื่อง';
   }
   const modeLabel = { auto: 'อัตโนมัติ', open: 'บังคับเปิด', close: 'บังคับปิด' }[cfg.mode];
   $('modeTag').textContent = modeLabel;
@@ -383,7 +383,7 @@ function renderStatus(s) {
   let msg = null, cls = '', ico = 'triangle-alert';
   if (d.last_seen && !s.online) { msg = `อุปกรณ์ขาดการเชื่อมต่อตั้งแต่ ${fmtDateTime(d.last_seen)} — บอร์ดยังควบคุมวาล์วเองได้`; ico = 'wifi-off'; }
   else if (d.sensor_fault) msg = 'เซ็นเซอร์ความขุ่นผิดปกติ ระบบปิดวาล์วไว้ก่อน กรุณาตรวจสอบสายสัญญาณ';
-  else if (d.max_open_lock) { msg = 'วาล์วเปิดนานเกินกำหนด ระบบตัดการทำงานชั่วคราว'; ico = 'octagon-x'; }
+  else if (d.max_open_lock) { msg = 'วาล์วเปิดครบเวลาสูงสุด ปิดแล้ว — กำลังวัดความขุ่นใหม่'; cls = 'warning'; ico = 'circle-alert'; }
   else if (cfg.mode !== 'auto') { msg = `ระบบอยู่ในโหมด "${modeLabel}" — การควบคุมอัตโนมัติถูกพักไว้`; cls = 'warning'; ico = 'wrench'; }
   b.hidden = !msg; b.className = `banner glass ${cls}`;
   if (msg && b.dataset.msg !== msg) { b.replaceChildren(icon(ico, 'ic ic-lg'), el('span', {}, msg)); b.dataset.msg = msg; }

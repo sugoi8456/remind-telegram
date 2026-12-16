@@ -116,18 +116,20 @@ class Controller {
       if (above) { hasNormal_ = false; if (!hasAbove_)  { hasAbove_ = true;  aboveSince_ = now; } }
       else       { hasAbove_  = false; if (!hasNormal_) { hasNormal_ = true; normalSince_ = now; } }
 
-      if (!valveOpen_ && above && !maxOpenLock_ && now - aboveSince_ >= s.openDelayS * 1000UL) {
+      if (!valveOpen_ && above && now - aboveSince_ >= s.openDelayS * 1000UL) {
         open(now, "auto");
       }
       if (!above && now - normalSince_ >= s.closeDelayS * 1000UL) {
         if (valveOpen_) close("auto");
-        maxOpenLock_ = false;                          // ปลดล็อกเมื่อน้ำใสครบเวลาปิด (รอบใหม่เปิดได้อีก)
+        maxOpenLock_ = false;                          // น้ำใสครบเวลาปิด → จบรอบวัดใหม่
       }
-      // --- ป้องกันวาล์วค้างเปิด ---
+      // --- เปิดครบเวลาสูงสุด → ปิด แล้วเริ่มวัดความขุ่นใหม่ตามหลักการเดิม ---
+      //   ยังขุ่นต่อเนื่องอีก openDelayS → เปิดรอบใหม่ · ใสต่อเนื่อง closeDelayS → ปิดค้าง
       if (valveOpen_ && s.maxOpenS > 0 && now - openedAt_ >= s.maxOpenS * 1000UL) {
-        maxOpenLock_ = true;
+        maxOpenLock_ = true;                           // = กำลังวัดใหม่หลังครบเวลาเปิด (แสดงบนเว็บ)
         close("max_open");
         emit("max_open", "max_open", ntu_);
+        hasAbove_ = hasNormal_ = false;                // ล้างตัวนับ เริ่มนับเวลาใหม่จากค่าถัดไป
       }
     }
   }
@@ -144,7 +146,7 @@ class Controller {
   void emit(const char* type, const char* reason, float ntu) { if (onEvent_) onEvent_(ctx_, type, reason, ntu); }
   void open(uint32_t now, const char* reason) {
     if (valveOpen_) return;
-    valveOpen_ = true; openedAt_ = now;
+    valveOpen_ = true; openedAt_ = now; maxOpenLock_ = false;
     emit("valve_open", reason, ntu_);
   }
   void close(const char* reason) {

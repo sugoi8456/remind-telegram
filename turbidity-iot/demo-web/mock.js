@@ -25,10 +25,10 @@
       else if (cfg.mode === 'auto') {
         const above = v > cfg.threshold_ntu;
         if (above) { normalSince = 0; aboveSince ||= now; } else { aboveSince = 0; normalSince ||= now; }
-        // น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง → เปิด · น้ำใสต่อเนื่อง → ปิด · เปิดครบ max_open → ปิดและพักจนน้ำใส
-        if (!valve && above && !lock && now - aboveSince >= cfg.open_delay_s * 1000) open(now, v, 'auto');
+        // น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง → เปิด · น้ำใสต่อเนื่อง → ปิด · เปิดครบ max_open → ปิดแล้ววัดใหม่
+        if (!valve && above && now - aboveSince >= cfg.open_delay_s * 1000) { open(now, v, 'auto'); lock = false; }
         if (!above && now - normalSince >= cfg.close_delay_s * 1000) { if (valve) close(now, v, 'auto'); lock = false; }
-        if (valve && cfg.max_open_s > 0 && now - blow.start_ts >= cfg.max_open_s * 1000) { close(now, v, 'max_open'); lock = true; }
+        if (valve && cfg.max_open_s > 0 && now - blow.start_ts >= cfg.max_open_s * 1000) { close(now, v, 'max_open'); lock = true; aboveSince = normalSince = 0; }
       }
       if (blow) blow.peak_ntu = Math.max(blow.peak_ntu, v);
     }
