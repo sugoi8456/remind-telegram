@@ -25,9 +25,9 @@
       else if (cfg.mode === 'auto') {
         const above = v > cfg.threshold_ntu;
         if (above) { normalSince = 0; aboveSince ||= now; } else { aboveSince = 0; normalSince ||= now; }
-        // น้ำใส (≤ มาตรฐาน) ต่อเนื่อง → เปิด · น้ำขุ่นต่อเนื่อง → ปิด · เปิดครบ max_open → ปิดและพักจนน้ำขุ่น
-        if (!valve && !above && !lock && now - normalSince >= cfg.open_delay_s * 1000) open(now, v, 'auto');
-        if (above && now - aboveSince >= cfg.close_delay_s * 1000) { if (valve) close(now, v, 'auto'); lock = false; }
+        // น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง → เปิด · น้ำใสต่อเนื่อง → ปิด · เปิดครบ max_open → ปิดและพักจนน้ำใส
+        if (!valve && above && !lock && now - aboveSince >= cfg.open_delay_s * 1000) open(now, v, 'auto');
+        if (!above && now - normalSince >= cfg.close_delay_s * 1000) { if (valve) close(now, v, 'auto'); lock = false; }
         if (valve && cfg.max_open_s > 0 && now - blow.start_ts >= cfg.max_open_s * 1000) { close(now, v, 'max_open'); lock = true; }
       }
       if (blow) blow.peak_ntu = Math.max(blow.peak_ntu, v);
@@ -36,14 +36,14 @@
   }
   function open(now, v, why) {
     valve = 1; blow = { start_ts: now, start_ntu: v, peak_ntu: v };
-    ev('valve_open', 'good', `🚰 เปิดวาล์ว${why === 'manual' ? ' (สั่งเอง)' : ' — น้ำใสอยู่ในมาตรฐาน'}\nความขุ่น ${v} NTU (มาตรฐาน ≤ ${cfg.threshold_ntu} NTU)`, now);
+    ev('valve_open', 'warning', `🚰 เปิดวาล์ว${why === 'manual' ? ' (สั่งเอง)' : ' — น้ำขุ่นเกินมาตรฐาน'}\nความขุ่น ${v} NTU (มาตรฐาน ${cfg.threshold_ntu} NTU)`, now);
   }
   function close(now, v, why) {
     const dur = (now - blow.start_ts) / 1000;
     valve = 0; counts.today.count++; counts.month.count++; counts.year.count++; counts.total++;
     counts.today.open_s += dur; counts.month.open_s += dur; counts.year.open_s += dur;
-    const head = { auto: '⛔ ปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน', max_open: '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด', manual: '✅ ปิดวาล์ว (สั่งเอง)' }[why];
-    ev('valve_close', why === 'auto' ? 'warning' : 'good', `${head}\nความขุ่น ${v} NTU · เปิดนาน ${Math.round(dur)} วินาที · สูงสุด ${blow.peak_ntu} NTU`, now);
+    const head = { auto: '✅ ปิดวาล์ว — น้ำใสกลับสู่มาตรฐาน', max_open: '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด', manual: '✅ ปิดวาล์ว (สั่งเอง)' }[why];
+    ev('valve_close', why === 'max_open' ? 'warning' : 'good', `${head}\nความขุ่น ${v} NTU · เปิดนาน ${Math.round(dur)} วินาที · สูงสุด ${blow.peak_ntu} NTU`, now);
     blow = null;
   }
 
@@ -53,13 +53,13 @@
     const k = Math.floor((t0 - ts) / 60000);
     const burst = (k > 95 && k < 101) || (k > 230 && k < 236) || (k > 300 && k < 303);
     const v = burst ? +(170 + Math.random() * 90).toFixed(1) : step(ts, true);
-    readings.push({ ts, ntu: v, valve: !burst && k % 20 === 0 ? 1 : 0 });   // เปิด ~30 วิ ทุก 20 นาทีช่วงน้ำใส
+    readings.push({ ts, ntu: v, valve: k === 100 || k === 235 ? 1 : 0 });     // เปิดระบายต้นช่วงน้ำขุ่น (ไม่เกิน 30 วิ)
   }
   ntu = 42;
-  ev('valve_open', 'good', '🚰 เปิดวาล์ว — น้ำใสอยู่ในมาตรฐาน\nความขุ่น 44.1 NTU (มาตรฐาน ≤ 100 NTU)', t0 - 240 * 60000);
-  ev('valve_close', 'good', '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด\nความขุ่น 46.0 NTU · เปิดนาน 30 วินาที', t0 - 240 * 60000 + 30000);
-  ev('valve_open', 'good', '🚰 เปิดวาล์ว — น้ำใสอยู่ในมาตรฐาน\nความขุ่น 41.7 NTU (มาตรฐาน ≤ 100 NTU)', t0 - 100 * 60000);
-  ev('valve_close', 'warning', '⛔ ปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน\nความขุ่น 176.3 NTU · เปิดนาน 22 วินาที', t0 - 100 * 60000 + 22000);
+  ev('valve_open', 'warning', '🚰 เปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน\nความขุ่น 214.1 NTU (มาตรฐาน 100 NTU)', t0 - 235 * 60000);
+  ev('valve_close', 'warning', '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด\nความขุ่น 188.0 NTU · เปิดนาน 30 วินาที', t0 - 235 * 60000 + 30000);
+  ev('valve_open', 'warning', '🚰 เปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน\nความขุ่น 176.3 NTU (มาตรฐาน 100 NTU)', t0 - 100 * 60000);
+  ev('valve_close', 'good', '✅ ปิดวาล์ว — น้ำใสกลับสู่มาตรฐาน\nความขุ่น 41.7 NTU · เปิดนาน 22 วินาที', t0 - 100 * 60000 + 22000);
   ev('online', 'good', '📶 อุปกรณ์กลับมาออนไลน์ (โหมดเดโม)', t0);
 
   let cur = 42, lastRec = 0;

@@ -282,7 +282,7 @@ function renderPlant(s) {
     : d.ntu == null ? 'รอข้อมูล…'
     : turbid ? `▲ ขุ่นเกินมาตรฐาน (${fmtNum(thr, 0)})` : `✓ อยู่ในมาตรฐาน (≤ ${fmtNum(thr, 0)})`;
   $('pValve').textContent = d.valve ? 'เปิด · น้ำไหลผ่าน' : 'ปิด';
-  $('pBranchTxt').textContent = d.valve ? 'น้ำใสไหลผ่านวาล์ว ↓' : 'น้ำนิ่ง (วาล์วปิด)';
+  $('pBranchTxt').textContent = d.valve ? 'น้ำขุ่นระบายผ่านวาล์ว ↓' : 'น้ำนิ่ง (วาล์วปิด)';
 
   const flow = $('pcFlow');
   flow.className = `chip ${online ? 'on' : 'bad'}`;
@@ -340,20 +340,20 @@ function renderStatus(s) {
   else setTag(st, 'check', 'อยู่ในเกณฑ์มาตรฐาน', 'tag good');
 
   // timers
-  // เปิดเมื่อน้ำใส (≤ มาตรฐาน) ต่อเนื่อง open_delay_s · ปิดเมื่อน้ำขุ่น (> มาตรฐาน) ต่อเนื่อง close_delay_s
-  const clean = Math.min(d.normal_for_s || 0, cfg.open_delay_s), turbidFor = Math.min(d.above_for_s || 0, cfg.close_delay_s);
-  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : d.max_open_lock ? 'พัก (ครบเวลาเปิด)' : `${clean}/${cfg.open_delay_s} วิ`;
-  $('aboveBar').style.width = `${d.valve ? 100 : d.max_open_lock ? 0 : (clean / cfg.open_delay_s) * 100}%`;
-  $('normalTxt').textContent = d.valve || d.max_open_lock ? `${turbidFor}/${cfg.close_delay_s} วิ` : 'ปิดอยู่';
-  $('normalBar').style.width = `${d.valve || d.max_open_lock ? (turbidFor / cfg.close_delay_s) * 100 : 0}%`;
+  // เปิดเมื่อน้ำขุ่น (> มาตรฐาน) ต่อเนื่อง open_delay_s · ปิดเมื่อน้ำใส (≤ มาตรฐาน) ต่อเนื่อง close_delay_s
+  const turbidFor = Math.min(d.above_for_s || 0, cfg.open_delay_s), clean = Math.min(d.normal_for_s || 0, cfg.close_delay_s);
+  $('aboveTxt').textContent = d.valve ? 'เปิดอยู่' : d.max_open_lock ? 'พัก (ครบเวลาเปิด)' : `${turbidFor}/${cfg.open_delay_s} วิ`;
+  $('aboveBar').style.width = `${d.valve ? 100 : d.max_open_lock ? 0 : (turbidFor / cfg.open_delay_s) * 100}%`;
+  $('normalTxt').textContent = d.valve || d.max_open_lock ? `${clean}/${cfg.close_delay_s} วิ` : 'ปิดอยู่';
+  $('normalBar').style.width = `${d.valve || d.max_open_lock ? (clean / cfg.close_delay_s) * 100 : 0}%`;
 
   // Valve
   $('valveBox').dataset.open = d.valve ? '1' : '0';
-  $('valveState').textContent = d.valve ? 'เปิด · น้ำใสไหลผ่าน' : 'ปิด';
+  $('valveState').textContent = d.valve ? 'เปิด · ระบายน้ำขุ่น' : 'ปิด';
   if (d.valve && s.open_blowdown) {
     $('valveSub').textContent = `เปิดมาแล้ว ${fmtDur((Date.now() - s.open_blowdown.start_ts) / 1000)} · สูงสุด ${fmtNum(s.open_blowdown.peak_ntu, 1)} NTU`;
   } else {
-    $('valveSub').textContent = d.max_open_lock ? 'เปิดครบเวลาสูงสุดแล้ว — รอน้ำขุ่นครบเวลาปิดก่อนเปิดรอบใหม่' : 'รอน้ำใส (≤ มาตรฐาน) ต่อเนื่องเพื่อเปิด';
+    $('valveSub').textContent = d.max_open_lock ? 'เปิดครบเวลาสูงสุดแล้ว — รอน้ำใสครบเวลาปิดก่อนเปิดรอบใหม่' : 'เปิดเมื่อน้ำขุ่น (> มาตรฐาน) ต่อเนื่อง';
   }
   const modeLabel = { auto: 'อัตโนมัติ', open: 'บังคับเปิด', close: 'บังคับปิด' }[cfg.mode];
   $('modeTag').textContent = modeLabel;

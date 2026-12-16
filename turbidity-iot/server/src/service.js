@@ -75,8 +75,8 @@ function handleDeviceEvent(ev, ts, cfg) {
       const k = keys(ts);
       const today = db.prepare('SELECT COUNT(*) c FROM blowdowns WHERE day_key = ?').get(k.day).c;
       notify('valve_open', 'warning',
-        `🚰 เปิดวาล์ว${ev.reason === 'auto' ? ' — น้ำใสอยู่ในมาตรฐาน' : ''}\n` +
-        `ความขุ่น: ${ntu ?? '-'} NTU (มาตรฐาน ≤ ${cfg.threshold_ntu} NTU)\n` +
+        `🚰 เปิดวาล์ว${ev.reason === 'auto' ? ' — น้ำขุ่นเกินมาตรฐาน' : ''}\n` +
+        `ความขุ่น: ${ntu ?? '-'} NTU (มาตรฐาน ${cfg.threshold_ntu} NTU)\n` +
         `สาเหตุ: ${REASON_TH[ev.reason] || ev.reason}\n` +
         `เวลา: ${fmtThai(ts)}\n` +
         `วันนี้เปิดวาล์วแล้ว ${today} ครั้ง`,
@@ -85,8 +85,8 @@ function handleDeviceEvent(ev, ts, cfg) {
     }
     case 'valve_close': {
       const b = closeBlowdown(ts, ntu, ev.reason);
-      const closeHead = { auto: '⛔ ปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน', max_open: '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด' }[ev.reason] || '✅ ปิดวาล์ว';
-      notify('valve_close', ev.reason === 'auto' ? 'warning' : 'good',
+      const closeHead = { auto: '✅ ปิดวาล์ว — น้ำใสกลับสู่มาตรฐาน', max_open: '⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด' }[ev.reason] || '✅ ปิดวาล์ว';
+      notify('valve_close', ev.reason === 'max_open' ? 'warning' : 'good',
         `${closeHead}\n` +
         `ความขุ่น: ${ntu ?? '-'} NTU\n` +
         (b ? `เปิดนาน: ${fmtDuration(b.duration_s)} (สูงสุด ${b.peak_ntu ?? '-'} NTU)\n` : '') +
@@ -98,7 +98,7 @@ function handleDeviceEvent(ev, ts, cfg) {
     case 'max_open':
       notify('max_open', 'warning',
         `⏱ วาล์วเปิดครบ ${fmtDuration(cfg.max_open_s)} (เวลาสูงสุด) ระบบปิดวาล์วแล้ว\n` +
-        `ความขุ่นตอนนี้ ${ntu ?? '-'} NTU — จะเปิดรอบใหม่ได้หลังน้ำขุ่นเกินมาตรฐานครบ ${fmtDuration(cfg.close_delay_s)}\nเวลา: ${fmtThai(ts)}`);
+        `ความขุ่นตอนนี้ ${ntu ?? '-'} NTU — จะเปิดรอบใหม่ได้หลังน้ำใสอยู่ในมาตรฐานครบ ${fmtDuration(cfg.close_delay_s)}\nเวลา: ${fmtThai(ts)}`);
       break;
     case 'sensor_fault':
       notify('sensor_fault', 'critical',
