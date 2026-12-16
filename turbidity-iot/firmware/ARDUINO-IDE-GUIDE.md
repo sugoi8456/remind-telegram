@@ -25,12 +25,12 @@
 
 ## 3. ใส่ค่าลับใน `secrets.h` ก่อนอัปโหลด
 
-คัดลอก `secrets.example.h` เป็น `secrets.h` (โฟลเดอร์เดียวกัน) แล้วแก้ — ถ้าได้ zip ที่มี `secrets.h` มาแล้ว แก้แค่ `SERVER_URL`
+คัดลอก `secrets.example.h` เป็น `secrets.h` (โฟลเดอร์เดียวกัน) แล้วแก้ — ถ้าได้ zip ที่มี `secrets.h` มาแล้ว ไม่ต้องแก้อะไร
 
 ```cpp
 #define WIFI_SSID      "ชื่อ Wi-Fi"
 #define WIFI_PASSWORD  "รหัส Wi-Fi"
-#define SERVER_URL     "http://192.168.1.50:3000"   // IP เครื่องที่รัน server
+#define SERVER_URL     "auto"                       // ค้นหาคอมที่รัน server เอง (หรือใส่ "http://IP:3000")
 #define DEVICE_KEY     "..."                        // ต้องตรงกับ DEVICE_KEY ใน server/.env
 ```
 
@@ -42,7 +42,10 @@
 ```
 
 - ESP32 ใช้ได้เฉพาะ Wi-Fi **2.4 GHz**
-- `SERVER_URL` ห้ามใช้ `localhost` — ใช้ IP วงแลนของคอมที่รันเซิร์ฟเวอร์ (Windows: `ipconfig`) และเปิดพอร์ต 3000 ใน Firewall
+- `SERVER_URL "auto"` (แนะนำ): บอร์ด broadcast หาเซิร์ฟเวอร์ใน Wi-Fi วงเดียวกันเอง (UDP 41234) — ไม่ต้องรู้ IP คอม และถ้า IP คอมเปลี่ยน บอร์ดหาใหม่ให้เอง · Serial Monitor จะขึ้น `[discover] พบเซิร์ฟเวอร์ http://192.168.x.x:3000`
+  - บอร์ดเชื่อเฉพาะเซิร์ฟเวอร์ที่มี `DEVICE_KEY` ตรงกัน (ตรวจลายเซ็น HMAC) เครื่องอื่นปลอมตัวไม่ได้
+  - ถ้าขึ้น `[discover] ยังไม่พบ` นาน: ตรวจว่าคอมต่อ Wi-Fi เดียวกัน, ตอน Windows Firewall ถามให้กด **Allow** (Private network), เราเตอร์บางรุ่นเปิด "AP/Client isolation" ไว้จะ broadcast ไม่ผ่าน → ใส่ IP เองแทน
+- ถ้าใส่ IP เอง ห้ามใช้ `localhost` — ใช้ IP วงแลนของคอมที่รันเซิร์ฟเวอร์ (Windows: `ipconfig`) และเปิดพอร์ต 3000 ใน Firewall
 - ถ้าเซิร์ฟเวอร์เป็น `https://` บอร์ดจะเข้ารหัสให้อัตโนมัติ (ค่าเริ่มต้นไม่ตรวจใบรับรอง — ถ้าต้องการตรวจ ให้ใส่ `SERVER_ROOT_CA` ใน `secrets.h`)
 - `DEVICE_KEY` ไม่ตรง หรือใน `.env` เว้นว่าง → เซิร์ฟเวอร์ไม่รับข้อมูล
 

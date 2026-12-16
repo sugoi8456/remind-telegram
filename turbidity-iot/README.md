@@ -108,7 +108,7 @@ GPIO26 ─────────────► Relay IN   (จัมเปอ
 2. ติดตั้ง Library: **ArduinoJson** (v7) by Benoit Blanchon
 3. เปิด `firmware/turbidity_valve/turbidity_valve.ino` แล้วคัดลอก `secrets.example.h` เป็น `secrets.h` และแก้ค่า (ไฟล์นี้ไม่ถูกเก็บใน git)
    - `WIFI_SSID`, `WIFI_PASSWORD` (Wi-Fi 2.4 GHz เท่านั้น)
-   - `SERVER_URL` — IP เครื่องที่รันเซิร์ฟเวอร์ (`http://...`) หรือ URL ที่ deploy (`https://...` รองรับแล้ว)
+   - `SERVER_URL` — `"auto"` (ค่าเริ่มต้น: บอร์ดค้นหาคอมที่รันเซิร์ฟเวอร์ใน Wi-Fi วงเดียวกันเองผ่าน UDP 41234) หรือ IP เครื่องที่รันเซิร์ฟเวอร์ (`http://...`) หรือ URL ที่ deploy (`https://...`)
    - `DEVICE_KEY` ต้องตรงกับไฟล์ `.env` ของเซิร์ฟเวอร์
    - ใน `config.h`: `RELAY_ACTIVE_HIGH` ให้ตรงกับจัมเปอร์ H/L บนโมดูลรีเลย์
 4. Board: **ESP32 Dev Module** → Upload → เปิด Serial Monitor 115200 จะเห็นค่า `V=… NTU=… valve=…`
