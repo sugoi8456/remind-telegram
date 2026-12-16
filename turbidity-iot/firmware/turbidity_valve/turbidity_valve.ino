@@ -13,8 +13,6 @@
  *   - ตัดสินใจเปิด/ปิดวาล์วในบอร์ดทั้งหมด (controller.h): Wi-Fi/เซิร์ฟเวอร์ล่มก็ยังทำงาน
  *   - ส่งข้อมูล + เหตุการณ์ขึ้นเซิร์ฟเวอร์บน core 0 แยกจากลูปควบคุม (core 1)
  *   - เหตุการณ์ที่ส่งไม่สำเร็จเก็บในคิว แล้วส่งซ้ำเมื่อกลับมาออนไลน์
- *   - SERVER_URL "auto": ค้นหาคอมที่รันเซิร์ฟเวอร์ในวง Wi-Fi เดียวกันเอง (discovery.h)
- *     ไม่ต้องใส่ IP · ถ้า IP คอมเปลี่ยน บอร์ดจะค้นหาใหม่ให้อัตโนมัติ
  *   - ความปลอดภัย: เซ็นเซอร์หลุด → ปิดวาล์ว, เปิดนานเกิน max_open → ปิดวาล์ว,
  *     บูตใหม่ → วาล์วปิด + โหมดอัตโนมัติเสมอ
  * =====================================================================
@@ -22,12 +20,10 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
-#include <WiFiUdp.h>
 #include <Preferences.h>
 #include <ArduinoJson.h>
 #include "config.h"
 #include "controller.h"
-#include "discovery.h"
 
 #if ARDUINOJSON_VERSION_MAJOR < 7
 #error "ต้องใช้ไลบรารี ArduinoJson เวอร์ชัน 7.x — อัปเดตใน Library Manager"
@@ -37,7 +33,7 @@
 #define ESP_ARDUINO_VERSION_MAJOR 1
 #endif
 
-#define FW_VERSION "1.3.0"
+#define FW_VERSION "1.2.0"
 
 // ------------------------------------------------------------------
 //  สถานะที่ใช้ร่วมกันระหว่าง 2 core (ป้องกันด้วย spinlock)
@@ -72,11 +68,6 @@ static uint32_t gEventSeq   = 0;
 static uint32_t gBootId     = 0;
 
 static Preferences prefs;
-
-// URL เซิร์ฟเวอร์ที่ใช้อยู่ (ใช้เฉพาะใน network task) — ว่าง = ยังไม่รู้ ต้องค้นหา
-static String  gServerUrl;
-static uint8_t gConnFails = 0;
-static const bool kAutoServer = aqd::isAuto(SERVER_URL);
 
 // ------------------------------------------------------------------
 //  คิวเหตุการณ์
@@ -246,44 +237,6 @@ void applyServerConfig(JsonObject cfg) {
   }
 }
 
-// broadcast หาเซิร์ฟเวอร์ในวง Wi-Fi (ดู discovery.h) — สำเร็จแล้วตั้ง gServerUrl
-bool discoverServer() {
-  uint8_t nonce[16];
-  for (int i = 0; i < 16; i += 4) { uint32_t r = esp_random(); memcpy(nonce + i, &r, 4); }
-  char nonceHex[33], req[64];
-  aqd::buildRequest(nonce, nonceHex, req, sizeof(req));
-
-  WiFiUDP udp;
-  if (!udp.begin(DISCOVERY_PORT + 1)) { Serial.println("[discover] เปิด UDP ไม่ได้"); return false; }
-  for (int attempt = 0; attempt < 3; attempt++) {
-    udp.beginPacket(IPAddress(255, 255, 255, 255), DISCOVERY_PORT);
-    udp.write((const uint8_t*)req, strlen(req));
-    udp.endPacket();
-    const uint32_t t0 = millis();
-    while (millis() - t0 < 1000) {
-      if (udp.parsePacket() > 0) {
-        char buf[160];
-        int n = udp.read((uint8_t*)buf, sizeof(buf) - 1);
-        buf[n > 0 ? n : 0] = 0;
-        const uint16_t port = aqd::parseReply(buf, nonceHex, DEVICE_KEY);
-        if (port) {
-          char url[48];
-          snprintf(url, sizeof(url), "http://%s:%u", udp.remoteIP().toString().c_str(), (unsigned)port);
-          gServerUrl = url;
-          gConnFails = 0;
-          udp.stop();
-          Serial.printf("[discover] พบเซิร์ฟเวอร์ %s\n", url);
-          return true;
-        }
-        Serial.println("[discover] ข้ามคำตอบที่ DEVICE_KEY ไม่ตรง");
-      }
-      vTaskDelay(pdMS_TO_TICKS(20));
-    }
-  }
-  udp.stop();
-  return false;
-}
-
 void sendTelemetry() {
   static Event evs[EVENT_QUEUE_LEN];                 // static: ไม่กิน stack ของ task
   Snapshot snap; tv::Settings s; uint8_t n;
@@ -320,7 +273,7 @@ void sendTelemetry() {
   String body;
   serializeJson(doc, body);
 
-  const String url = gServerUrl + "/api/device/telemetry";
+  const String url = String(SERVER_URL) + "/api/device/telemetry";
   const bool https = url.startsWith("https://");
   WiFiClient plain;
   WiFiClientSecure secure;
@@ -341,7 +294,6 @@ void sendTelemetry() {
   http.addHeader("X-Device-Key", DEVICE_KEY);
 
   int code = http.POST(body);
-  if (code > 0) gConnFails = 0;
   if (code == 200) {
     JsonDocument res;
     DeserializationError err = deserializeJson(res, http.getString());
@@ -355,12 +307,6 @@ void sendTelemetry() {
     Serial.println("[http] 401 - DEVICE_KEY ไม่ตรงกับไฟล์ .env ของเซิร์ฟเวอร์");
   } else {
     Serial.printf("[http] telemetry failed: %d %s\n", code, http.errorToString(code).c_str());
-    // ต่อเซิร์ฟเวอร์ไม่ได้ 3 ครั้งติด (คอมปิด/IP เปลี่ยน) → ค้นหาใหม่
-    if (code < 0 && kAutoServer && ++gConnFails >= 3) {
-      gConnFails = 0;
-      gServerUrl = "";
-      Serial.println("[discover] เซิร์ฟเวอร์ไม่ตอบ 3 ครั้ง — ค้นหาใหม่");
-    }
   }
   http.end();
 }
@@ -369,24 +315,9 @@ void networkTask(void*) {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.setSleep(false);                             // ลดอาการหลุดเมื่อสัญญาณอ่อน
-  uint32_t lastSend = 0, lastDiscover = 0;
-  if (!kAutoServer) gServerUrl = SERVER_URL;
+  uint32_t lastSend = 0;
   for (;;) {
     ensureWifi();
-    if (WiFi.status() == WL_CONNECTED && gServerUrl.length() == 0) {
-      if (lastDiscover == 0 || millis() - lastDiscover >= 10000) {
-        Serial.printf("[discover] ค้นหาเซิร์ฟเวอร์ในวง Wi-Fi (UDP %d)...\n", DISCOVERY_PORT);
-        if (!discoverServer()) {
-          Serial.println("[discover] ยังไม่พบ — เปิดเซิร์ฟเวอร์บนคอมที่ต่อ Wi-Fi เดียวกันหรือยัง? (ลองใหม่ทุก 10 วิ)");
-          lastDiscover = millis();
-        } else {
-          lastDiscover = 0;
-          lastSend = 0;
-        }
-      }
-      vTaskDelay(pdMS_TO_TICKS(200));
-      continue;
-    }
     bool hasEvents;
     portENTER_CRITICAL(&gLock); hasEvents = gEventCount > 0; portEXIT_CRITICAL(&gLock);
     // ส่งตามรอบ หรือส่งเร็วขึ้นเมื่อมีเหตุการณ์ใหม่ (วาล์วเปิด/ปิด)
@@ -424,8 +355,7 @@ void setup() {
     Serial.println("!! SERVER_URL ยังเป็นค่าตัวอย่าง — แก้เป็น IP ของคอมที่รันเซิร์ฟเวอร์ในไฟล์ secrets.h");
   if (strcmp(DEVICE_KEY, "change-me-device-key") == 0)
     Serial.println("!! DEVICE_KEY ยังเป็นค่าตัวอย่าง — ควรเปลี่ยน (ให้ตรงกับ server/.env)");
-  Serial.printf("Wi-Fi: \"%s\"  Server: %s\n", WIFI_SSID,
-                kAutoServer ? "auto (ค้นหาคอมที่รันเซิร์ฟเวอร์ในวง Wi-Fi เดียวกันเอง)" : SERVER_URL);
+  Serial.printf("Wi-Fi: \"%s\"  Server: %s\n", WIFI_SSID, SERVER_URL);
 
   gBootId = esp_random() & 0x7FFFFFFF;
   loadSettings();

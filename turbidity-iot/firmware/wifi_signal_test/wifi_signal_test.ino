@@ -37,8 +37,6 @@
 #ifndef SERVER_URL
 #define SERVER_URL    ""                     // เช่น "http://192.168.1.105:3000" (เว้นว่าง = ไม่ทดสอบ)
 #endif
-// "auto" (ค้นหาเซิร์ฟเวอร์เอง) ใช้ได้เฉพาะโปรแกรมหลัก — ที่นี่ข้ามการทดสอบเซิร์ฟเวอร์
-static bool serverTestable() { return strlen(SERVER_URL) && strcasecmp(SERVER_URL, "auto") != 0; }
 
 // URL ทดสอบอินเทอร์เน็ต (ตอบกลับ HTTP 204 เสมอ ถ้าออกเน็ตได้)
 #define INTERNET_TEST_URL "http://connectivitycheck.gstatic.com/generate_204"
@@ -143,7 +141,7 @@ void printInfo() {
     Serial.printf("เชื่อมต่อมาแล้ว   : %s\n", clock(millis() - gConnectedAt).c_str());
   }
   Serial.printf("MAC บอร์ด       : %s\n", WiFi.macAddress().c_str());
-  Serial.printf("เซิร์ฟเวอร์       : %s\n", serverTestable() ? SERVER_URL : "(ไม่ได้ตั้ง IP / auto — ข้ามการทดสอบ)");
+  Serial.printf("เซิร์ฟเวอร์       : %s\n", strlen(SERVER_URL) ? SERVER_URL : "(ไม่ได้ตั้ง — ข้ามการทดสอบ)");
   Serial.println("----------------------------------------------");
 }
 
@@ -196,7 +194,7 @@ void runTests() {
   if (ms >= 0) { st.netOk++; st.netMsSum += ms; Serial.printf("[test] อินเทอร์เน็ต : ผ่าน %ld ms", ms); }
   else { st.netFail++; Serial.printf("[test] อินเทอร์เน็ต : ไม่ผ่าน (%s)", code < 0 ? HTTPClient::errorToString(code).c_str() : String("HTTP " + String(code)).c_str()); }
 
-  if (serverTestable()) {
+  if (strlen(SERVER_URL)) {
     ms = httpTest(String(SERVER_URL) + "/api/health", 200, code);
     if (ms >= 0) { st.srvOk++; st.srvMsSum += ms; Serial.printf(" | เซิร์ฟเวอร์ AquaGuard : ผ่าน %ld ms\n", ms); }
     else {
@@ -205,7 +203,7 @@ void runTests() {
       Serial.println("       -> ตรวจ SERVER_URL (IP คอม), เปิดเซิร์ฟเวอร์ (npm start) แล้วหรือยัง, Firewall พอร์ต 3000, คอมกับบอร์ดอยู่ Wi-Fi วงเดียวกัน");
     }
   } else {
-    Serial.println(" | เซิร์ฟเวอร์ : ข้าม (SERVER_URL ว่าง/auto — ดูผลใน turbidity_valve: [discover] พบเซิร์ฟเวอร์)");
+    Serial.println(" | เซิร์ฟเวอร์ : ไม่ได้ตั้ง SERVER_URL");
   }
 }
 

@@ -179,8 +179,9 @@ void printSecrets(const String& ssid, const String& pass) {
   Serial.printf("#define WIFI_SSID      \"%s\"\n", cEscape(ssid).c_str());
   Serial.printf("#define WIFI_PASSWORD  \"%s\"\n", cEscape(pass).c_str());
   Serial.println("===========================================================================================");
-  Serial.println("SERVER_URL ใช้ \"auto\" ได้เลย — บอร์ดจะค้นหาคอมที่รันเซิร์ฟเวอร์เอง (คอมต้องต่อ Wi-Fi เดียวกันนี้)");
-  Serial.printf("  ถ้าจะใส่ IP เอง: IP คอมจะเป็น %sxxx  เช่น  \"http://%s105:3000\" (Windows: ipconfig)\n", net.c_str(), net.c_str());
+  Serial.println("และแก้ SERVER_URL ให้เป็น IP ของคอมที่รันเซิร์ฟเวอร์ ซึ่งต้องต่อ Wi-Fi เดียวกันนี้");
+  Serial.printf("  IP คอมจะเป็น %sxxx  เช่น  #define SERVER_URL \"http://%s105:3000\"\n", net.c_str(), net.c_str());
+  Serial.println("  (Windows: เปิด cmd พิมพ์ ipconfig ดู IPv4 Address)");
   Serial.println();
   Serial.println("ขั้นต่อไป: แก้ secrets.h → เปิด turbidity_valve.ino → Upload");
   Serial.println("บอร์ดจะเริ่มด้วยค่าเริ่มต้นจาก config.h ทั้งหมด (ค่ามาตรฐาน 100 NTU ฯลฯ)");

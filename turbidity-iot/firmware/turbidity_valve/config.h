@@ -21,12 +21,11 @@
 #endif
 
 // ---------- เซิร์ฟเวอร์ (Node.js ในโฟลเดอร์ server/) ----------
-// "auto" (แนะนำ) = บอร์ดค้นหาคอมที่รันเซิร์ฟเวอร์ในวง Wi-Fi เดียวกันเอง ไม่ต้องรู้ IP
-// หรือกำหนดเอง เช่น "http://192.168.1.50:3000"  หรือ  "https://your-app.onrender.com"
+// ตัวอย่าง: "http://192.168.1.50:3000"  หรือ  "https://your-app.onrender.com"
 // ถ้าเป็น https:// บอร์ดจะเข้ารหัสการเชื่อมต่อให้อัตโนมัติ แต่ "ไม่ตรวจใบรับรอง"
 // ต้องการตรวจใบรับรองด้วย ให้ #define SERVER_ROOT_CA "-----BEGIN CERTIFICATE-----\n...\n" ใน secrets.h
 #ifndef SERVER_URL
-#define SERVER_URL       "auto"
+#define SERVER_URL       "http://192.168.1.50:3000"
 #endif
 #ifndef DEVICE_ID
 #define DEVICE_ID        "esp32-turbidity-01"

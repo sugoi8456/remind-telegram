@@ -170,27 +170,3 @@ test('หน้าเว็บและไลบรารีกราฟเส�
   assert.equal((await req('GET', '/vendor/chart.umd.js')).status, 200);
   assert.equal((await req('GET', '/api/health')).status, 200);
 });
-
-test('ค้นหาเซิร์ฟเวอร์อัตโนมัติ: ตอบบอร์ดผ่าน UDP พร้อมลายเซ็น', async () => {
-  const discovery = require('../src/discovery');
-  const dgram = require('dgram');
-  // เวกเตอร์เดียวกับที่เฟิร์มแวร์ทดสอบ (firmware/test/test_firmware.cpp [2b])
-  assert.equal(discovery.sign('test-key-for-vector', '00112233445566778899aabbccddeeff', 3000),
-    '9dda7e9368419bb3120241207e0260de983986a4cbbf64c76d6580e4109abe0f');
-  assert.equal(discovery.reply(Buffer.from('hello'), 'k', 3000), null);
-  assert.equal(discovery.reply(Buffer.from('AQG1 DISCOVER 00112233445566778899aabbccddeeff'), '', 3000), null);
-
-  const srv = discovery.start({ port: 0, httpPort: 3000, key: 'k', log: null });
-  assert.equal(srv, null, 'port 0 = ปิด');
-  const sock = discovery.start({ port: 41999, httpPort: 3456, key: 'secret-key', log: null });
-  await new Promise((r) => sock.once('listening', r));
-  const cli = dgram.createSocket('udp4');
-  const nonce = crypto.randomBytes(16).toString('hex');
-  const got = await new Promise((resolve, reject) => {
-    cli.once('message', (m) => resolve(m.toString()));
-    setTimeout(() => reject(new Error('timeout')), 2000);
-    cli.send(`AQG1 DISCOVER ${nonce}`, 41999, '127.0.0.1');
-  });
-  cli.close(); sock.close();
-  assert.equal(got, `AQG1 SERVER 3456 ${discovery.sign('secret-key', nonce, 3456)}`);
-});

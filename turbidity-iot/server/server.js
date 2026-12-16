@@ -7,7 +7,6 @@ const db = require('./src/db');
 const svc = require('./src/service');
 const line = require('./src/line');
 const monitor = require('./src/monitor');
-const discovery = require('./src/discovery');
 const { keys, OFFSET_MS } = require('./src/time');
 
 const app = express();
@@ -276,15 +275,8 @@ if (require.main === module) {
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {
     console.log(`AquaGuard server: http://localhost:${PORT}`);
-    const lan = discovery.lanAddresses();
-    for (const a of lan) console.log(`  เปิดจากมือถือ/คอมอื่นใน Wi-Fi เดียวกัน: http://${a.address}:${PORT}   (${a.name})`);
     checkEnv();
   });
-  const dport = parseInt(process.env.DISCOVERY_PORT ?? '41234', 10);
-  if (process.env.DEVICE_KEY && dport > 0) {
-    discovery.start({ port: dport, httpPort: PORT, key: process.env.DEVICE_KEY });
-    console.log(`  บอร์ดที่ตั้ง SERVER_URL "auto" จะค้นหาเซิร์ฟเวอร์นี้เองผ่าน UDP ${dport}`);
-  }
   monitor.start();
 }
 
