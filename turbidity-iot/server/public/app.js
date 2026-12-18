@@ -250,7 +250,7 @@ function initPlant() {
 function renderPlant(s) {
   const d = s.device, cfg = s.config;
   const card = document.querySelector('.plant-card');
-  const thr = cfg.threshold_ntu || 100;
+  const thr = cfg.threshold_ntu || 5;
   const ntu = d.ntu ?? 0;
   const turbid = !d.sensor_fault && d.ntu != null && ntu > thr;
   const online = !!d.last_seen && s.online;
@@ -280,7 +280,7 @@ function renderPlant(s) {
   $('pNtu').textContent = d.ntu == null || d.sensor_fault ? '--' : fmtNum(ntu, ntu >= 1000 ? 0 : 1);
   $('pSensorTxt').textContent = d.sensor_fault ? '✕ เซ็นเซอร์ผิดปกติ'
     : d.ntu == null ? 'รอข้อมูล…'
-    : turbid ? `▲ ขุ่นเกินมาตรฐาน (${fmtNum(thr, 0)})` : `✓ อยู่ในมาตรฐาน (≤ ${fmtNum(thr, 0)})`;
+    : turbid ? `▲ ขุ่นเกินมาตรฐาน (${fmtNum(thr, thr < 10 ? 1 : 0)})` : `✓ อยู่ในมาตรฐาน (≤ ${fmtNum(thr, thr < 10 ? 1 : 0)})`;
   $('pValve').textContent = d.valve ? 'เปิด · น้ำไหลผ่าน' : 'ปิด';
   $('pBranchTxt').textContent = d.valve ? 'น้ำขุ่นระบายผ่านวาล์ว ↓' : 'น้ำนิ่ง (วาล์วปิด)';
 

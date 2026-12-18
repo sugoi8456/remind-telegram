@@ -369,8 +369,8 @@
 
       <fieldset>
         <legend>เงื่อนไขการควบคุม</legend>
-        <label>ค่ามาตรฐานความขุ่น (NTU)<input type="number" name="threshold_ntu" step="1" min="0" max="3000" required /></label>
-        <p class="muted small" id="thrHint">แนะนำ 50–1000 NTU (เซ็นเซอร์ SEN0189 + ADC ของ ESP32 คลาดได้ราว ±15 NTU — ต่ำกว่า 50 ค่าที่อ่านได้อาจแกว่งข้ามมาตรฐาน วาล์วจะเปิด/ปิดไม่นิ่ง)</p>
+        <label>ค่ามาตรฐานความขุ่น (NTU)<input type="number" name="threshold_ntu" step="0.1" min="0" max="3000" required /></label>
+        <p class="muted small" id="thrHint">ค่าเริ่มต้น 5.0 NTU — ค่าต่ำระดับนี้ต้องคาลิเบรตเซ็นเซอร์ในน้ำสะอาดก่อน (เซ็นเซอร์ SEN0189 + ADC ของ ESP32 คลาดได้ราว ±15 NTU ถ้าค่าแกว่งข้ามมาตรฐาน ให้คาลิเบรตใหม่หรือเพิ่มค่ามาตรฐาน)</p>
         <div class="row2">
           <label>น้ำขุ่น (> มาตรฐาน) ต่อเนื่อง (วินาที) → เปิด<input type="number" name="open_delay_s" min="1" max="3600" required /></label>
           <label>น้ำใส (≤ มาตรฐาน) ต่อเนื่อง (วินาที) → ปิด<input type="number" name="close_delay_s" min="1" max="3600" required /></label>

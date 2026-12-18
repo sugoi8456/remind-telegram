@@ -34,7 +34,7 @@ static bool relayOn() { return sim::pin_level[PIN_RELAY] == (RELAY_ACTIVE_HIGH ?
 
 struct Server {
   int code = 200;
-  double threshold = 100; int openDelay = 10, closeDelay = 10, maxOpen = 30; double clean = 4.2;
+  double threshold = 5; int openDelay = 10, closeDelay = 10, maxOpen = 30; double clean = 4.2;
   std::string mode = "auto";
   uint32_t ack = 0;
   std::vector<std::string> eventTypes;
@@ -69,13 +69,13 @@ int main() {
   CHECK(sim::pin_mode[PIN_RELAY] == OUTPUT, "ขารีเลย์เป็น OUTPUT");
   CHECK(!relayOn(), "บูตแล้ววาล์วปิด");
   CHECK(gSet.thresholdNtu == DEFAULT_THRESHOLD_NTU && gSet.mode == tv::Mode::Auto, "โหลดค่าเริ่มต้น");
-  CHECK(DEFAULT_THRESHOLD_NTU == 100.0f, "ค่ามาตรฐานเริ่มต้น 100 NTU");
+  CHECK(DEFAULT_THRESHOLD_NTU == 5.0f, "ค่ามาตรฐานเริ่มต้น 5.0 NTU");
   CHECK(DEFAULT_OPEN_DELAY_S == 10 && DEFAULT_CLOSE_DELAY_S == 10 && DEFAULT_MAX_OPEN_S == 30, "เวลาเริ่มต้น เปิด 10 / ปิด 10 / เปิดนานสุด 30 วิ");
 
   std::printf("[2] น้ำใส 20 วินาที\n");
   runSeconds(20);
   CHECK(!relayOn(), "น้ำใส วาล์วปิด");
-  CHECK(gSnap.ntu <= 100 && !gSnap.sensorFault, "น้ำใส NTU อยู่ในมาตรฐาน ไม่มี fault");
+  CHECK(gSnap.ntu <= 5 && !gSnap.sensorFault, "น้ำใส NTU อยู่ในมาตรฐาน ไม่มี fault");
 
   std::printf("[3] ส่งข้อมูลเข้าเซิร์ฟเวอร์\n");
   sendTelemetry();
@@ -130,7 +130,7 @@ int main() {
   std::printf("[9] ค่าตั้งผิดรูปถูกจำกัดช่วง\n");
   srv.openDelay = 0; srv.threshold = -10; sendTelemetry();
   CHECK(gSet.openDelayS == 1 && gSet.thresholdNtu == 0, "sanitize ค่าจากเซิร์ฟเวอร์");
-  srv.openDelay = 10; srv.threshold = 100; sendTelemetry();
+  srv.openDelay = 10; srv.threshold = 5; sendTelemetry();
 
   std::printf("[10] เซ็นเซอร์หลุดระหว่างวาล์วเปิด\n");
   sim::adc_mv = mvFor(3.0f); runSeconds(13);
@@ -141,16 +141,16 @@ int main() {
   CHECK(srv.last["sensor_fault"] == true, "รายงาน sensor_fault");
 
   std::printf("[11] รีบูต: ค่าตั้งจาก NVS ยังอยู่ และกลับเป็นอัตโนมัติ\n");
-  CHECK(sim::nvs["ver"] == 4, "บันทึกเวอร์ชันค่าตั้ง");
+  CHECK(sim::nvs["ver"] == 5, "บันทึกเวอร์ชันค่าตั้ง");
   gSet.mode = tv::Mode::Open;
   loadSettings();
-  CHECK(gSet.thresholdNtu == 100 && gSet.mode == tv::Mode::Auto, "โหลด NVS + โหมดอัตโนมัติ");
+  CHECK(gSet.thresholdNtu == 5 && gSet.mode == tv::Mode::Auto, "โหลด NVS + โหมดอัตโนมัติ");
 
   std::printf("[12] อัปเฟิร์มแวร์ใหม่ทับค่าตั้งเวอร์ชันเก่า → ล้างเป็นค่าเริ่มต้น\n");
-  sim::nvs.clear(); sim::nvs["ver"] = 3; sim::nvs["thr"] = 4; sim::nvs["cd"] = 30; sim::nvs["mo"] = 900;
+  sim::nvs.clear(); sim::nvs["ver"] = 4; sim::nvs["thr"] = 100; sim::nvs["cd"] = 30; sim::nvs["mo"] = 900;
   loadSettings();
-  CHECK(gSet.thresholdNtu == 100.0f && gSet.closeDelayS == 10 && gSet.maxOpenS == 30, "ค่าเก่า (ปิด 30 / เปิดนานสุด 900) ถูกล้าง ใช้ 10 / 30");
-  CHECK(sim::nvs.count("thr") == 0 && sim::nvs["ver"] == 4, "NVS เหลือแค่เลขเวอร์ชัน");
+  CHECK(gSet.thresholdNtu == 5.0f && gSet.closeDelayS == 10 && gSet.maxOpenS == 30, "ค่าเก่า (100 NTU, ปิด 30 / เปิดนานสุด 900) ถูกล้าง ใช้ 5.0 NTU, 10 / 30");
+  CHECK(sim::nvs.count("thr") == 0 && sim::nvs["ver"] == 5, "NVS เหลือแค่เลขเวอร์ชัน");
 
   std::printf("[13] DEVICE_KEY ผิด (401) ไม่ทำให้ระบบค้าง\n");
   srv.code = 401; sendTelemetry(); srv.code = 200;

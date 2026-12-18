@@ -184,7 +184,7 @@ void printSecrets(const String& ssid, const String& pass) {
   Serial.println("  (Windows: เปิด cmd พิมพ์ ipconfig ดู IPv4 Address)");
   Serial.println();
   Serial.println("ขั้นต่อไป: แก้ secrets.h → เปิด turbidity_valve.ino → Upload");
-  Serial.println("บอร์ดจะเริ่มด้วยค่าเริ่มต้นจาก config.h ทั้งหมด (ค่ามาตรฐาน 100 NTU ฯลฯ)");
+  Serial.println("บอร์ดจะเริ่มด้วยค่าเริ่มต้นจาก config.h ทั้งหมด (ค่ามาตรฐาน 5.0 NTU ฯลฯ)");
   Serial.println("ค่าบนหน้าเว็บ (เซิร์ฟเวอร์) ไม่ถูกลบ — บอร์ดจะรับค่าจากเว็บมาใช้เมื่อเชื่อมต่อได้");
 }
 

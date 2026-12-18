@@ -33,7 +33,7 @@
 #define ESP_ARDUINO_VERSION_MAJOR 1
 #endif
 
-#define FW_VERSION "1.5.0"
+#define FW_VERSION "1.6.0"
 
 // ------------------------------------------------------------------
 //  สถานะที่ใช้ร่วมกันระหว่าง 2 core (ป้องกันด้วย spinlock)
@@ -109,7 +109,7 @@ void setRelay(bool on) {
 }
 
 // เพิ่มเลขนี้เมื่อเปลี่ยนค่าเริ่มต้นใน config.h → บอร์ดจะล้างค่าตั้งเก่าใน NVS ทิ้งเองตอนบูตครั้งแรก
-#define SETTINGS_VERSION 4
+#define SETTINGS_VERSION 5
 
 void loadSettings() {
   tv::Settings s;

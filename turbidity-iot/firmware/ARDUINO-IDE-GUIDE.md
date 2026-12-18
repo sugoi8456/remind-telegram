@@ -63,10 +63,10 @@
 
 ```
 === AquaGuard Turbidity Valve Controller v1.2.0 ===
-threshold=100.0 NTU, open after 10s, close after 10s, max open 30s
+threshold=5.0 NTU, open after 10s, close after 10s, max open 30s
 [wifi] connecting to "MyWiFi"...
 [wifi] connected, IP 192.168.1.77, RSSI -58 dBm
-V=4.192 NTU=30.4 valve=OPEN above=0s normal=12s
+V=4.200 NTU=0.0 valve=CLOSED above=0s normal=12s
 ```
 
 - `[http] telemetry failed: -1` → ต่อเซิร์ฟเวอร์ไม่ได้ (ตรวจ IP / Firewall / Wi-Fi วงเดียวกัน)
@@ -161,6 +161,6 @@ esptool.exe --chip esp32 --port COM3 erase_flash
 **วิธี C — ผ่านเว็บเบราว์เซอร์ (ไม่ต้องลงโปรแกรม)**
 เปิด `https://espressif.github.io/esptool-js/` ด้วย Chrome/Edge (เครื่องมือทางการของ Espressif) → Baudrate 115200 → **Connect** → เลือกพอร์ต → **Erase Flash** → รอขึ้นว่าเสร็จ → **Disconnect** (ต้องปิด Serial Monitor ใน Arduino IDE ก่อน)
 
-**เริ่มระบบใหม่หลังล้าง:** ใส่ค่าใน `turbidity_valve/secrets.h` (หัวข้อ 3) → อัปโหลด `turbidity_valve.ino` (หัวข้อ 4) — บอร์ดจะใช้ค่าเริ่มต้น 100 NTU · เปิด 10 วิ · ปิด 10 วิ · เปิดนานสุด 30 วิ แล้วรับค่าจากหน้าเว็บเมื่อออนไลน์
+**เริ่มระบบใหม่หลังล้าง:** ใส่ค่าใน `turbidity_valve/secrets.h` (หัวข้อ 3) → อัปโหลด `turbidity_valve.ino` (หัวข้อ 4) — บอร์ดจะใช้ค่าเริ่มต้น 5.0 NTU · เปิด 10 วิ · ปิด 10 วิ · เปิดนานสุด 30 วิ แล้วรับค่าจากหน้าเว็บเมื่อออนไลน์
 
 > การล้างบอร์ดไม่ลบข้อมูลบนเซิร์ฟเวอร์ (ประวัติ, สถิติ, ค่าตั้งบนเว็บ) — ถ้าต้องการล้างฝั่งเว็บด้วย ให้ปิดเซิร์ฟเวอร์แล้วลบไฟล์ `server/data/` (ฐานข้อมูล SQLite) จากนั้นเปิดใหม่

@@ -165,6 +165,17 @@ int main() {
     run(c, s, CLEAR, 12);
     CHECK(!c.valveOpen(), "ปิดได้ถูกต้อง"); }
 
+  std::printf("[13] ค่ามาตรฐาน 5.0 NTU (ค่าเริ่มต้นใหม่)\n");
+  { reset(); Controller c(onEvent); Settings s = defaults(); s.thresholdNtu = 5.0f;
+    run(c, s, 4.2f, 15);
+    CHECK(!c.valveOpen(), "น้ำสะอาด 0 NTU (≤ 5) → วาล์วปิด");
+    run(c, s, voltFor(4.0f), 15);
+    CHECK(!c.valveOpen(), "4 NTU ยังอยู่ในมาตรฐาน → ไม่เปิด");
+    run(c, s, voltFor(20.0f), 12);
+    CHECK(c.valveOpen(), "20 NTU ต่อเนื่อง 10 วิ → เปิด");
+    run(c, s, voltFor(2.0f), 12);
+    CHECK(!c.valveOpen(), "กลับมาใส 2 NTU ต่อเนื่อง 10 วิ → ปิด"); }
+
   std::printf("\n%d/%d checks passed\n", checks - fails, checks);
   return fails ? 1 : 0;
 }
