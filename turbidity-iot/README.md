@@ -22,10 +22,19 @@ turbidity-iot/
 │   ├── public/                 ← หน้าเว็บแดชบอร์ด (index.html, style.css, app.js)
 │   ├── tools/                  ← simulate.js (จำลองบอร์ด), seed-demo.js (ข้อมูลตัวอย่าง)
 │   └── test/                   ← ชุดทดสอบเซิร์ฟเวอร์ (npm test)
-└── demo-web/                   ← [3] หน้าเว็บตัวอย่างเปิดได้ทันที (ข้อมูลจำลอง ไม่ต้องมีเซิร์ฟเวอร์)
-    ├── index.html …            ← แบบแยกไฟล์
-    └── aquaguard-demo.html     ← แบบไฟล์เดียว
+├── demo-web/                   ← [3] หน้าเว็บตัวอย่างเปิดได้ทันที (ข้อมูลจำลอง ไม่ต้องมีเซิร์ฟเวอร์)
+│   ├── index.html …            ← แบบแยกไฟล์
+│   └── aquaguard-demo.html     ← แบบไฟล์เดียว
+└── firebase/                   ← [4] รุ่นออนไลน์ด้วย Firebase — สั่งจากมือถือผ่าน 4G/5G ได้ทุกที่
+    ├── FIREBASE-GUIDE.md       ← คู่มือติดตั้งทีละขั้น (Firebase + Netlify + ESP32)
+    ├── firmware/aquaguard_firebase/  ← โค้ด ESP32 รุ่น Firebase
+    ├── web/dist/index.html     ← หน้าเว็บไฟล์เดียวสำหรับ Netlify
+    ├── database.rules.json     ← กฎความปลอดภัยฐานข้อมูล
+    └── test/                   ← ทดสอบกับ Firebase Emulator (run_tests.sh)
 ```
+
+> **เลือกรุ่น:** ต้องการแจ้งเตือน LINE + เซิร์ฟเวอร์ในบ้าน → ใช้ [1]+[2] ·
+> ต้องการสั่งงานจากมือถือผ่านอินเทอร์เน็ตโดยไม่ต้องเปิดคอมพิวเตอร์ → ใช้ [4] ดู [firebase/FIREBASE-GUIDE.md](firebase/FIREBASE-GUIDE.md)
 ---
 
 ## 1. หลักการทำงาน

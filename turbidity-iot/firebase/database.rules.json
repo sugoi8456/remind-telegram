@@ -1,0 +1,81 @@
+{
+  "rules": {
+    "admins": {
+      ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true)",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !root.child('admins').exists() && !auth.token.email.endsWith('@aquaguard.example.com')",
+        ".validate": "newData.val() === true"
+      }
+    },
+    "devices": {
+      "$dev": {
+        ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && auth.token.email === $dev + '@aquaguard.example.com')",
+        "status": {
+          ".write": "(auth != null && auth.token.email === $dev + '@aquaguard.example.com')",
+          ".validate": "newData.hasChildren(['ntu', 'valve', 'ts'])"
+        },
+        "events": {
+          ".indexOn": [
+            "ts"
+          ],
+          "$id": {
+            ".write": "(auth != null && auth.token.email === $dev + '@aquaguard.example.com') && !data.exists()",
+            ".validate": "newData.hasChildren(['type', 'ts']) && newData.child('type').isString() && newData.child('type').val().length <= 20"
+          }
+        },
+        "history": {
+          ".indexOn": [
+            "ts"
+          ],
+          "$id": {
+            ".write": "(auth != null && auth.token.email === $dev + '@aquaguard.example.com') && !data.exists()",
+            ".validate": "newData.hasChildren(['ts', 'ntu'])"
+          }
+        },
+        "daily": {
+          "$day": {
+            ".write": "(auth != null && auth.token.email === $dev + '@aquaguard.example.com')",
+            ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+          }
+        },
+        "ctrl": {
+          ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && auth.token.email === $dev + '@aquaguard.example.com')",
+          "threshold_ntu": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3000"
+          },
+          "open_delay_s": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3600"
+          },
+          "close_delay_s": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3600"
+          },
+          "max_open_s": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400"
+          },
+          "clean_voltage": {
+            ".validate": "newData.isNumber() && newData.val() >= 2.5 && newData.val() <= 5.0"
+          },
+          "mode": {
+            ".validate": "newData.isString() && (newData.val() === 'auto' || newData.val() === 'open' || newData.val() === 'close')"
+          },
+          "cal_req": {
+            ".validate": "newData.isNumber()"
+          },
+          "cal_result": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "updated_by": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "updated_at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}

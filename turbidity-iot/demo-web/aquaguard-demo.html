@@ -1286,7 +1286,7 @@ function renderStatus(s) {
   $('iVolt').textContent = d.voltage ? `${fmtNum(d.voltage, 3)} V (น้ำสะอาด ${fmtNum(cfg.clean_voltage, 2)} V)` : '-';
   $('iRssi').textContent = d.rssi != null ? `${d.rssi} dBm ${d.rssi > -60 ? '(ดีมาก)' : d.rssi > -75 ? '(ปานกลาง)' : '(อ่อน)'}` : '-';
   $('iUp').textContent = d.uptime_s != null ? fmtDur(d.uptime_s) : '-';
-  $('iDelay').textContent = `ใส ${cfg.open_delay_s} วิ → เปิด / ขุ่น ${cfg.close_delay_s} วิ → ปิด`;
+  $('iDelay').textContent = `ขุ่น ${cfg.open_delay_s} วิ → เปิด / ใส ${cfg.close_delay_s} วิ → ปิด`;
   $('iMax').textContent = cfg.max_open_s ? fmtDur(cfg.max_open_s) : 'ปิดใช้งาน';
   $('iLine').textContent = s.line.enabled ? `เชื่อมต่อแล้ว · ผู้รับ ${s.line.recipients} ราย` : 'ยังไม่ได้ตั้งค่า';
   $('iSum').textContent = cfg.daily_summary_hour >= 0 ? `ทุกวัน ${pad(cfg.daily_summary_hour)}:00 น.` : 'ปิด';
