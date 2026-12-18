@@ -174,6 +174,14 @@ async function waitFor(fn, ms, every = 200) {
   check(await waitFor(() => page.locator('#recipList').textContent().then((x) => x.includes('broadcast')), 6000), 'ลบผู้รับ → กลับเป็นส่งถึงเพื่อนทุกคน');
   await page.keyboard.press('Escape');
 
+  console.log('[7c] สถานะ Apps Script Hub (Google Sheets / เฝ้าบอร์ด)');
+  check(await page.locator('#fbHub').textContent().then((x) => x.includes('ไม่ได้ติดตั้ง')), 'ยังไม่ติดตั้ง Apps Script → "ไม่ได้ติดตั้ง (ไม่บังคับ)"');
+  await owner('PUT', '/devices/esp32-turbidity-01/hub', { ts: { '.sv': 'timestamp' }, ok: true, line: true, register: true, sheet_url: 'https://docs.google.com/spreadsheets/d/TEST/edit' });
+  check(await waitFor(() => page.locator('#fbHub').textContent().then((x) => x.includes('ทำงานอยู่') && x.includes('แจ้ง LINE เมื่อบอร์ดหลุด')), 8000), 'Apps Script ทำงาน → แสดงสถานะ');
+  check(await page.locator('#fbHub a').getAttribute('href') === 'https://docs.google.com/spreadsheets/d/TEST/edit', 'มีลิงก์ "เปิด Google Sheets"');
+  await owner('PUT', '/devices/esp32-turbidity-01/hub', { ts: Date.now() - 20 * 60000, ok: true });
+  check(await waitFor(() => page.locator('#fbHub').textContent().then((x) => x.includes('หยุดทำงาน')), 8000), 'Apps Script ไม่รายงานเกิน 12 นาที → เตือน "หยุดทำงาน"');
+
   console.log('[8] บอร์ดหลุดเน็ต → หน้าเว็บแจ้งออฟไลน์, กลับมา → ออนไลน์');
   setNet(false);
   check(await waitFor(() => page.locator('#onlinePill span').textContent().then((x) => x === 'ออฟไลน์'), 35000, 500), 'สถานะ "ออฟไลน์" + แบนเนอร์');

@@ -21,6 +21,7 @@
 | `web/dist/index.html` | หน้าเว็บไฟล์เดียว สำหรับ deploy บน Netlify |
 | `database.rules.json` | กฎความปลอดภัยของฐานข้อมูล (วางใน Firebase Console) |
 | `firebase.json` | ใช้กับ Firebase CLI/Emulator (ไม่บังคับ) |
+| `apps-script/Code.gs` | (ไม่บังคับ) Google Apps Script: แจ้ง LINE เมื่อบอร์ดหลุด + บันทึก Google Sheets + สมัครรับแจ้งเตือนผ่านแชต — ขั้นที่ 10 |
 | `test/` | ชุดทดสอบอัตโนมัติ (ไม่ต้องใช้ตอนติดตั้งจริง) |
 
 **แจ้งเตือน LINE OA:** บอร์ด ESP32 ส่งข้อความเข้า LINE Messaging API เอง (ไม่ต้องมีเซิร์ฟเวอร์ ไม่ต้องผูกบัตร)
@@ -207,8 +208,8 @@ Serial Monitor ต้องขึ้น `LINE OA: เปิดใช้` แล�
 รายการเหตุการณ์บนเว็บจะมีป้าย **LINE ✓** เมื่อส่งสำเร็จ
 
 ### 9.5 ข้อจำกัดที่ควรรู้
-- **แจ้ง "ออฟไลน์" ทันทีไม่ได้** — ตอนเน็ตหลุด บอร์ดส่ง LINE ไม่ได้เช่นกัน จึงแจ้งเมื่อ **กลับมาออนไลน์** (บอกระยะเวลาที่หลุด) และหน้าเว็บขึ้น "ออฟไลน์" ภายใน ~20 วินาที
-  ถ้าต้องการแจ้งทันทีที่บอร์ดหายไป ต้องมีระบบกลางเฝ้า (Cloud Functions แพ็กเกจ Blaze หรือรุ่นเซิร์ฟเวอร์ Node เดิม)
+- **บอร์ดแจ้ง "ออฟไลน์" เองไม่ได้** — ตอนเน็ตหลุด บอร์ดส่ง LINE ไม่ได้เช่นกัน จึงแจ้งเมื่อ **กลับมาออนไลน์** (บอกระยะเวลาที่หลุด) และหน้าเว็บขึ้น "ออฟไลน์" ภายใน ~20 วินาที
+  ต้องการแจ้งทันทีที่บอร์ดหายไป → ติดตั้ง **Google Apps Script (ขั้นที่ 10)** ให้เฝ้าแทน
 - **โควตาข้อความ:** แพ็กเกจฟรีของ LINE OA จำกัดจำนวนข้อความต่อเดือน (ไทย ~300 ข้อความ — หน้าเว็บแสดงยอดจริงจาก LINE)
   นับ **ต่อผู้รับ** เช่น เปิด+ปิดวาล์ว 1 รอบ ถึงเพื่อน 3 คน = 6 ข้อความ
   - บอร์ดจำกัดแจ้งเปิด/ปิดวาล์วไม่เกิน 12 ข้อความ/ชั่วโมง (เกินแล้วรวบยอดบอกในข้อความถัดไป) — ปรับได้ที่ `LINE_MAX_VALVE_MSG_PER_HOUR` ใน `secrets.h`
@@ -222,6 +223,81 @@ Serial Monitor ต้องขึ้น `LINE OA: เปิดใช้` แล�
 | ⚠ LINE ปฏิเสธคำขอ (The property, 'to'…) | User ID/Group ID ผิด หรือผู้รับยังไม่ได้เพิ่มเพื่อน OA |
 | ⚠ เกินโควตา | รอเดือนใหม่ / ลดผู้รับ / ปิดแจ้งปิดวาล์ว / อัปเกรดแพ็กเกจ LINE OA |
 | Serial: `[line] ... -1` ทั้งที่ Firebase ใช้ได้ | ปัญหาใบรับรอง → ตั้ง `#define LINE_INSECURE_TLS 1` ใน `secrets.h` ชั่วคราว |
+
+## ขั้นที่ 10 — Google Apps Script คู่กับ Firebase (ไม่บังคับ)
+
+```
+ ESP32 ──▶ Firebase ◀── มือถือ (ควบคุมวาล์ว — เร็วเหมือนเดิม ไม่ผ่าน Apps Script)
+              ▲ │
+     ทุก 1 นาที │ ▼ ทุก 5 นาที
+        Google Apps Script ──▶ Google Sheets (เหตุการณ์ · สรุปรายวัน · ความขุ่นรายชั่วโมง)
+              │  ▲
+     LINE แจ้ง │  │ Webhook: ผู้ใช้พิมพ์ "สมัคร <รหัส>" / "สถานะ" / "ยกเลิก"
+              ▼  │
+            LINE OA
+```
+
+สิ่งที่ได้เพิ่ม:
+- **แจ้ง LINE ทันทีเมื่อบอร์ดขาดการเชื่อมต่อ** (เงียบเกิน 3 นาที) — สิ่งที่บอร์ดทำเองไม่ได้
+- **บันทึกลง Google Sheets** อัตโนมัติ: ชีต `เหตุการณ์`, `สรุปรายวัน`, `ความขุ่นรายชั่วโมง` (เปิดดู/กรอง/ทำกราฟ/ส่งออก Excel ได้)
+- **สมัครรับแจ้งเตือนผ่านแชต LINE:** ผู้รับพิมพ์ `สมัคร <รหัส>` → ถูกเพิ่มเป็นผู้รับเอง (ไม่ต้องหา User ID) · `สถานะ` → ตอบค่าปัจจุบัน · `ยกเลิก` → เลิกรับ
+- Apps Script หยุดทำงาน → **วาล์ว หน้าเว็บ และ LINE จากบอร์ดยังทำงานปกติ** (หน้าเว็บขึ้นเตือน "⚠ หยุดทำงาน")
+
+### 10.1 สร้างบัญชีให้สคริปต์ใน Firebase
+1. Firebase Console → **Authentication → Users → Add user**
+   - อีเมล: `apps-script@aquaguard-hub.example.com` (ไม่ต้องมีจริง) · รหัสผ่าน: ตั้งยาว ๆ สุ่ม ๆ
+2. คัดลอก **User UID** ของบัญชีนี้
+3. **Realtime Database → Data** → ที่ `admins` กด **+** → Key = UID ที่คัดลอก, Value = `true` → Add
+   (บัญชีนี้มีสิทธิ์ผู้ดูแล — เก็บรหัสผ่านให้ดี)
+4. **Rules** → วาง `database.rules.json` รุ่นล่าสุดอีกครั้ง → Publish (มีส่วน `hub` เพิ่ม)
+
+### 10.2 สร้าง Google Sheets + วางโค้ด
+1. <https://sheets.new> → ตั้งชื่อ เช่น `AquaGuard บันทึกข้อมูล`
+2. เมนู **ส่วนขยาย → Apps Script** → ลบโค้ดเดิม → วางเนื้อหา `apps-script/Code.gs` ทั้งไฟล์ → 💾 บันทึก
+3. ใส่ค่าตั้ง — แนะนำใส่ใน **⚙ Project Settings → Script Properties → Add script property** (ไม่ต้องเก็บรหัสในโค้ด):
+
+| Property | ค่า |
+|---|---|
+| `FIREBASE_API_KEY` | apiKey เดียวกับขั้นที่ 4 |
+| `FIREBASE_DB_URL` | ลิงก์ฐานข้อมูล (ขั้นที่ 3) |
+| `HUB_PASSWORD` | รหัสผ่านบัญชีสคริปต์จาก 10.1 |
+| `LINE_CHANNEL_ACCESS_TOKEN` | token เดียวกับในบอร์ด (ขั้นที่ 9) — ไม่ใส่ = ไม่ส่ง LINE จากสคริปต์ |
+| `REGISTER_CODE` | รหัสสมัครรับแจ้งเตือน เช่น `4821` — ไม่ใส่ = ปิดการสมัครผ่านแชต |
+
+   (หรือแก้ในบล็อก `CONFIG` ด้านบนของโค้ดก็ได้ · ถ้าใช้ชื่อบัญชี/DEVICE_ID อื่น ใส่ `HUB_EMAIL` / `DEVICE_ID` เพิ่ม)
+4. เลือกฟังก์ชัน **`setup`** ในแถบด้านบน → **Run** → อนุญาตสิทธิ์
+   (Google ขึ้น "Google hasn't verified this app" → **Advanced → Go to … (unsafe)** — เป็นสคริปต์ของคุณเอง)
+5. Execution log ต้องขึ้น `ติดตั้งเสร็จ — เชื่อม Firebase ได้` · ในชีตมีแท็บ 3 แท็บ · หน้าเว็บแถว **Apps Script / Sheets** ขึ้น "ทำงานอยู่ · … · เปิด Google Sheets"
+6. ทดสอบ LINE จากสคริปต์: เลือกฟังก์ชัน **`testLine`** → Run
+
+| Execution log | วิธีแก้ |
+|---|---|
+| ล็อกอิน Firebase ไม่สำเร็จ (INVALID_LOGIN_CREDENTIALS) | `HUB_PASSWORD` / `HUB_EMAIL` ไม่ตรงกับ 10.1 |
+| Firebase ปฏิเสธสิทธิ์ — เพิ่ม UID … ใน admins แล้วหรือยัง? | ทำ 10.1 ข้อ 3 และวางกฎใหม่ (ข้อ 4) |
+| Firebase GET … → HTTP 404 | `FIREBASE_DB_URL` ผิด |
+
+### 10.3 เปิดการสมัครผ่านแชต LINE (Webhook)
+1. Apps Script → **Deploy → New deployment** → ⚙ เลือก **Web app**
+   - Execute as: **Me** · Who has access: **Anyone** → **Deploy** → คัดลอก **Web app URL** (ลงท้าย `/exec`)
+2. LINE Developers → channel ของ OA → **Messaging API** → **Webhook URL** → วาง URL → Update → เปิด **Use webhook**
+   - ปุ่ม **Verify** อาจขึ้น error (302) — ปกติของ Apps Script ไม่ต้องกังวล ให้ทดสอบด้วยการพิมพ์ในแชตแทน
+3. LINE OA Manager → **ตั้งค่าการตอบกลับ** → เปิด **Webhook** · ปิด "ข้อความตอบกลับอัตโนมัติ" (กันตอบซ้ำ)
+4. ทดสอบ: ในแชต OA พิมพ์ `สมัคร 4821` (รหัสของคุณ) → ได้ "✅ ลงทะเบียนรับแจ้งเตือน…" และชื่อไปโผล่ในหน้าเว็บ → ตั้งค่า → ผู้รับ
+5. แก้โค้ดภายหลัง: **Deploy → Manage deployments → ✏ → Version: New version → Deploy** (URL เดิม)
+
+| พิมพ์ในแชต | ผล |
+|---|---|
+| `สมัคร <รหัส>` | เพิ่มเป็นผู้รับ (ในกลุ่ม = ทั้งกลุ่มได้รับ) · ผิด 5 ครั้งล็อก 1 ชม. |
+| `สถานะ` | ตอบ ออนไลน์/ออฟไลน์, ความขุ่น, วาล์ว, โหมด (เฉพาะผู้ที่สมัครแล้ว) |
+| `ยกเลิก` | เลิกรับแจ้งเตือน |
+
+> ⚠ เมื่อมีผู้สมัครคนแรก ระบบจะส่ง **เฉพาะผู้ที่อยู่ในรายชื่อ** (ไม่ broadcast ถึงเพื่อนทุกคนแล้ว) — ทุกคนที่ต้องการรับต้องพิมพ์ `สมัคร <รหัส>`
+> ข้อความตอบกลับ (reply) ไม่นับโควตา LINE
+
+### 10.4 โควตาของ Google (บัญชี Gmail ทั่วไป ฟรี)
+- ตัวตั้งเวลารันรวมได้ ~90 นาที/วัน → สคริปต์ใช้ราว 20–30 นาที/วัน (นาทีปกติใช้คำขอเดียว, ซิงก์ชีตทุก 5 นาที)
+- เรียกเว็บภายนอก 20,000 ครั้ง/วัน → ใช้ราว 3,000
+- Google Sheets ~10 ล้านช่อง → ชีตรายชั่วโมงเพิ่มปีละ ~8,800 แถว, เหตุการณ์ขึ้นกับการใช้งาน — ใช้ได้หลายปี
 
 ## โควตาฟรี (Spark) พอไหม
 
@@ -243,20 +319,22 @@ admins/{uid}: true
 devices/esp32-turbidity-01/
   ctrl     mode(auto|open|close), threshold_ntu, open_delay_s, close_delay_s, max_open_s,
            clean_voltage, cal_req, cal_result, updated_by, updated_at,
-           alert_on_open/close/offline, daily_summary_hour, line_to/{id}: ชื่อ,
+           alert_on_open/close/offline, daily_summary_hour, line_to/{id}: ชื่อ (เว็บ/สมัครผ่านแชต),
            line_test_req, line_test_result                                 ← มือถือเขียน / บอร์ดอ่าน
   status   ntu, voltage, valve, mode, sensor_fault, rssi, fw, uptime_s, ts,
            line{on, to, sent, quota, used, err}                           ← บอร์ดเขียนทุก 5 วิ
   events/  valve_open, valve_close, max_open, sensor_fault, reboot ... (+ line_sent)
   history/ {ts, ntu, valve} ทุก 20 วิ
   daily/YYYY-MM-DD  blowdowns, open_s, turbid_s, ntu_min/max/avg
+  hub      ts, ok, err, offline, sheet_url, line, register                ← Apps Script เขียน (ขั้นที่ 10)
 ```
 
 ## ทดสอบอัตโนมัติ (สำหรับนักพัฒนา)
 
 ```sh
 sh firebase/test/run_tests.sh          # เฟิร์มแวร์จริง ⇄ Firebase Emulator + ตัวจำลอง LINE + กฎความปลอดภัย (88 ข้อ)
-WEB=1 sh firebase/test/run_tests.sh    # + หน้าเว็บบนมือถือจำลอง iPhone 13 ⇄ บอร์ดจำลอง (37 ข้อ)
+                                       # + Google Apps Script (Code.gs) กับบริการ Google จำลอง (49 ข้อ)
+WEB=1 sh firebase/test/run_tests.sh    # + หน้าเว็บบนมือถือจำลอง iPhone 13 ⇄ บอร์ดจำลอง (41 ข้อ)
 ```
 
 ต้องมี Node 18+, Java 21+, g++ (และ Playwright + Chromium สำหรับ `WEB=1`)

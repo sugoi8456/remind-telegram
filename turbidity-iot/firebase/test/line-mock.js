@@ -21,6 +21,15 @@ http.createServer((req, res) => {
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { message: 'Authentication failed. Confirm that the access token in the authorization header is valid.' });
     if (req.method === 'GET' && url === '/v2/bot/message/quota') return send(res, 200, { type: 'limited', value: 300 });
     if (req.method === 'GET' && url === '/v2/bot/message/quota/consumption') return send(res, 200, { totalUsage: log.reduce((n, m) => n + (m.to ? 1 : 3), 0) });
+    let mm;
+    if (req.method === 'GET' && (mm = /^\/v2\/bot\/profile\/([UCR][0-9a-f]{32})$/.exec(url))) return send(res, 200, { userId: mm[1], displayName: 'ผู้ใช้ทดสอบ' });
+    if (req.method === 'GET' && (mm = /^\/v2\/bot\/group\/(C[0-9a-f]{32})\/summary$/.exec(url))) return send(res, 200, { groupId: mm[1], groupName: 'กลุ่มฟาร์มทดสอบ' });
+    if (req.method === 'POST' && url === '/v2/bot/message/reply') {
+      const j = JSON.parse(body || '{}');
+      if (!j.replyToken || !Array.isArray(j.messages)) return send(res, 400, { message: 'Invalid reply token' });
+      log.push({ kind: 'reply', to: j.replyToken, text: j.messages[0].text, at: Date.now() });
+      return send(res, 200, {});
+    }
     if (req.method !== 'POST' || !['/v2/bot/message/push', '/v2/bot/message/broadcast'].includes(url)) return send(res, 404, { message: 'Not found' });
     let j;
     try { j = JSON.parse(body); } catch { return send(res, 400, { message: 'The request body has 1 error(s)' }); }

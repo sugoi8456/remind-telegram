@@ -30,6 +30,7 @@ turbidity-iot/
     ├── firmware/aquaguard_firebase/  ← โค้ด ESP32 รุ่น Firebase
     ├── web/dist/index.html     ← หน้าเว็บไฟล์เดียวสำหรับ Netlify
     ├── database.rules.json     ← กฎความปลอดภัยฐานข้อมูล
+    ├── apps-script/Code.gs     ← (ไม่บังคับ) Google Apps Script: แจ้ง LINE เมื่อบอร์ดหลุด + Google Sheets + สมัครผ่านแชต
     └── test/                   ← ทดสอบกับ Firebase Emulator (run_tests.sh)
 ```
 

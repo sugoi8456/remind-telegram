@@ -418,7 +418,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
 
   sessionStorage.setItem('adminPw', 'firebase'); // สิทธิ์ผู้ดูแลมาจากการล็อกอิน Firebase แทนรหัสผ่าน
 
-  const S = { user: null, isAdmin: false, status: null, ctrl: null, events: [], daily: {}, offset: 0, live: [] };
+  const S = { user: null, isAdmin: false, status: null, ctrl: null, hub: null, events: [], daily: {}, offset: 0, live: [] };
   let fb = null;                                 // { db, auth, m: ฟังก์ชันจาก SDK }
   let unsub = [];
   let readyResolve; let ready = new Promise((r) => (readyResolve = r));
@@ -498,6 +498,9 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     window.AQ_RECIP_EMPTY = 'ยังไม่ได้ระบุผู้รับ → ส่งถึงทุกคนที่เพิ่มเพื่อน LINE OA (broadcast)';
     const off = document.querySelector('input[name="alert_offline"]');
     if (off?.parentElement) off.parentElement.lastChild.textContent = ' แจ้งเมื่อบอร์ดเปิดเครื่องใหม่ (ไฟดับ/รีสตาร์ท) หรือกลับมาออนไลน์หลังเน็ตหลุด';
+    // แถวสถานะ Google Apps Script (ไม่บังคับ) ในแผง "อุปกรณ์ & การแจ้งเตือน"
+    const sum = document.getElementById('iSum')?.parentElement;
+    if (sum) sum.after(el('div', {}, el('dt', {}, 'Apps Script / Sheets'), el('dd', { id: 'fbHub' }, '-')));
     const list = document.getElementById('recipList');
     if (list) {
       const idIn = el('input', { id: 'fbRecipId', placeholder: 'User ID หรือ Group ID (U… / C…)', autocomplete: 'off', spellcheck: 'false' });
@@ -554,7 +557,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
 
   async function onUser(user) {
     unsub.forEach((u) => u()); unsub = [];
-    S.user = user; S.isAdmin = false; S.status = null; S.ctrl = null; S.events = []; S.daily = {}; S.live = [];
+    S.user = user; S.isAdmin = false; S.status = null; S.ctrl = null; S.hub = null; S.events = []; S.daily = {}; S.live = [];
     const who = document.getElementById('fbUser');
     if (!user) {
       if (who) who.hidden = true;
@@ -600,6 +603,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     });
     sub(ref(fb.db, path('ctrl')), 'ctrl', (s) => { S.ctrl = s.val(); });
     sub(ref(fb.db, path('daily')), 'daily', (s) => { S.daily = s.val() || {}; });
+    unsub.push(onValue(ref(fb.db, path('hub')), (s) => { S.hub = s.val(); }, () => {}));
     sub(query(ref(fb.db, path('events')), orderByChild('ts'), limitToLast(60)), 'events', (s) => {
       const rows = []; s.forEach((c) => { rows.push({ id: c.key, ...c.val() }); });
       S.events = rows.sort((a, b) => b.ts - a.ts);
@@ -630,6 +634,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     }
     const stat = document.getElementById('fbLineStat');
     if (stat) stat.textContent = `สถานะ: ${label}`;
+    hubInfo();
     return { enabled: !!l.on, recipients: to, label };
   }
 
@@ -787,6 +792,27 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       }
     }
     const e = new Error('บอร์ดไม่ตอบภายใน 15 วินาที'); e.status = 504; throw e;
+  }
+
+  // สถานะ Apps Script Hub (เฝ้าบอร์ด + Google Sheets + สมัครผ่าน LINE)
+  function hubInfo() {
+    const box = document.getElementById('fbHub'), h = S.hub;
+    if (!box) return;
+    const ago = h && h.ts ? Math.round((now() - h.ts) / 60000) : null;
+    let text;
+    if (!h) text = 'ไม่ได้ติดตั้ง (ไม่บังคับ — ดูคู่มือขั้นที่ 10)';
+    else if (ago > 12) text = `⚠ หยุดทำงาน — ล่าสุด ${ago} นาทีที่แล้ว`;
+    else if (!h.ok) text = `⚠ ${h.err || 'ทำงานผิดพลาด'}`;
+    else text = `ทำงานอยู่ · เฝ้าบอร์ดทุก 1 นาที · บันทึกชีตทุก 5 นาที${h.line ? ' · แจ้ง LINE เมื่อบอร์ดหลุด' : ''}`;
+    const key = text + (h && h.sheet_url);
+    if (box.dataset.k === key) return;
+    box.dataset.k = key;
+    box.replaceChildren(text);
+    if (h && h.sheet_url && /^https:\/\/docs\.google\.com\//.test(h.sheet_url)) {
+      box.append(' · ', el('a', { href: h.sheet_url, target: '_blank', rel: 'noopener' }, 'เปิด Google Sheets'));
+    }
+    window.AQ_RECIP_EMPTY = 'ยังไม่ได้ระบุผู้รับ → ส่งถึงทุกคนที่เพิ่มเพื่อน LINE OA (broadcast)' +
+      (h && h.register ? ' · หรือให้ผู้รับพิมพ์ "สมัคร <รหัส>" ในแชต LINE OA' : '');
   }
 
   // ---------------------------------------------------------------- LINE OA

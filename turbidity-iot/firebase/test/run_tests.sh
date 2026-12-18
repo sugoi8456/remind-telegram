@@ -1,5 +1,5 @@
 #!/bin/sh
-# ทดสอบรุ่น Firebase ทั้งหมดกับ Firebase Emulator + ตัวจำลอง LINE (ไม่ต้องมีโปรเจกต์จริง/ไม่ต้องมีบอร์ด/ไม่ส่ง LINE จริง)
+# ทดสอบรุ่น Firebase (+ Apps Script) ทั้งหมดกับ Firebase Emulator + ตัวจำลอง LINE (ไม่ต้องมีโปรเจกต์จริง/ไม่ต้องมีบอร์ด/ไม่ส่ง LINE จริง)
 #   ต้องมี: Node 18+, Java 21+, g++ และ (ถ้าจะทดสอบหน้าเว็บ) Playwright + Chromium
 #   ใช้:  sh firebase/test/run_tests.sh          → ทดสอบเฟิร์มแวร์ + กฎความปลอดภัย
 #         WEB=1 sh firebase/test/run_tests.sh    → + ทดสอบหน้าเว็บบนมือถือจำลอง (iPhone 13)
@@ -38,6 +38,8 @@ $CXX $FLAGS "$HERE/test_fb_firmware.cpp" -o fbt
 $CXX $FLAGS "$HERE/device_sim.cpp" -o devsim
 echo "== ทดสอบเฟิร์มแวร์ + กฎฐานข้อมูล =="
 ./fbt
+echo "== ทดสอบ Google Apps Script (Code.gs) =="
+node "$HERE/gas-test.js"
 
 if [ -n "$WEB" ]; then
   echo "== ทดสอบหน้าเว็บ (มือถือจำลอง) =="
