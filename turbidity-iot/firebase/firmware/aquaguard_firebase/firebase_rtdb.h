@@ -34,6 +34,9 @@ class FirebaseRtdb {
     return signIn();
   }
 
+  // ปิดการเชื่อมต่อที่ค้างไว้ (คืนหน่วยความจำ TLS ก่อนเชื่อมต่อบริการอื่น เช่น LINE)
+  void disconnect() { http_.end(); tls_.stop(); plain_.stop(); }
+
   int get(const String& path, String* out) { return request("GET", path, nullptr, out); }
   int put(const String& path, const String& body, String* out = nullptr) { return request("PUT", path, &body, out); }
   int patch(const String& path, const String& body, String* out = nullptr) { return request("PATCH", path, &body, out); }

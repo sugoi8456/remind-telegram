@@ -13,7 +13,7 @@
                                └──────────────────────────┘           └─────────────────────────┘
 ```
 
-ทั้งมือถือและบอร์ด **ต่างคนต่างต่อออกไปหา Firebase** จึงไม่ต้องรู้ IP กัน ไม่ต้องเปิดพอร์ตเราเตอร์
+บอร์ดส่งแจ้งเตือนเข้า **LINE OA** ตรง (`api.line.me`) — ทั้งมือถือและบอร์ด **ต่างคนต่างต่อออกไปหา Firebase/LINE** จึงไม่ต้องรู้ IP กัน ไม่ต้องเปิดพอร์ตเราเตอร์
 
 | ไฟล์ | ใช้ทำอะไร |
 |---|---|
@@ -23,8 +23,8 @@
 | `firebase.json` | ใช้กับ Firebase CLI/Emulator (ไม่บังคับ) |
 | `test/` | ชุดทดสอบอัตโนมัติ (ไม่ต้องใช้ตอนติดตั้งจริง) |
 
-> รุ่นนี้ **ยังไม่มีแจ้งเตือน LINE OA** (ต้องใช้ Cloud Functions ซึ่งต้องเปิดแพ็กเกจ Blaze แบบผูกบัตร)
-> ถ้าต้องการ LINE ให้ใช้รุ่นเซิร์ฟเวอร์ Node เดิม (`server/` + `firmware/turbidity_valve/`) ซึ่งยังอยู่ครบ
+**แจ้งเตือน LINE OA:** บอร์ด ESP32 ส่งข้อความเข้า LINE Messaging API เอง (ไม่ต้องมีเซิร์ฟเวอร์ ไม่ต้องผูกบัตร)
+ตั้งผู้รับ/ตัวเลือก/ปุ่มทดสอบได้จากหน้าเว็บ — ดู [ขั้นที่ 9](#ขั้นที่-9--แจ้งเตือน-line-oa)
 
 ---
 
@@ -122,7 +122,7 @@ window.AQUAGUARD_DEVICE_ID = "esp32-turbidity-01";
 5. เปิด **Serial Monitor 115200** ควรเห็นประมาณนี้:
 
 ```
-=== AquaGuard (Firebase) v2.0.0-firebase ===
+=== AquaGuard (Firebase) v2.1.0-firebase ===
 [wifi] connected, IP 192.168.1.xx, RSSI -55 dBm
 [firebase] signed in as esp32-turbidity-01@aquaguard.example.com (uid ...)
 [time] วันที่ 2026-12-18 (เวลาจากเซิร์ฟเวอร์ Firebase)
@@ -165,6 +165,64 @@ V=4.180 NTU=0.8 valve=CLOSED mode=auto above=0s normal=12s [cloud OK]
 
 ความหน่วงปกติ: กดบนมือถือ → รีเลย์ทำงาน **1–3 วินาที** (บอร์ดอ่านคำสั่งทุก 2 วินาที)
 
+## ขั้นที่ 9 — แจ้งเตือน LINE OA
+
+บอร์ดเป็นผู้ส่งข้อความเอง → **Channel access token อยู่ในบอร์ดเท่านั้น** (ไม่อยู่บนเว็บ/Firebase) ไม่ต้องตั้ง Webhook
+
+### 9.1 สร้าง LINE OA + เปิด Messaging API
+1. สร้างบัญชีที่ <https://manager.line.biz> → **สร้างบัญชี LINE Official Account** (ใช้แพ็กเกจฟรีได้)
+2. ใน LINE OA Manager → ⚙ **ตั้งค่า → Messaging API → ใช้ Messaging API** → เลือก/สร้าง Provider → ตกลง
+3. (แนะนำ) **ตั้งค่าการตอบกลับ** → ปิด "ข้อความตอบกลับอัตโนมัติ" และ "ข้อความทักทาย" ถ้าไม่ต้องการ
+
+### 9.2 ออก Channel access token ใส่บอร์ด
+1. เข้า <https://developers.line.biz/console> → Provider → channel ของ OA → แท็บ **Messaging API**
+2. ล่างสุด **Channel access token (long-lived)** → **Issue** → คัดลอก (ยาว ~170 ตัวอักษร)
+3. ใส่ใน `secrets.h` ของบอร์ด แล้ว Upload ใหม่:
+
+```cpp
+#define LINE_CHANNEL_ACCESS_TOKEN "ค่าที่คัดลอกมา"
+```
+
+Serial Monitor ต้องขึ้น `LINE OA: เปิดใช้` และหน้าเว็บ (แผงข้อมูล → LINE OA) ขึ้น `เชื่อมต่อแล้ว · ... · ใช้ไป x/300 ข้อความเดือนนี้`
+
+### 9.3 เลือกผู้รับ
+- **ไม่ระบุผู้รับ (ค่าเริ่มต้น):** ส่งแบบ broadcast ถึง **ทุกคนที่เพิ่มเพื่อน OA** → ให้ทุกคนที่ต้องการรับแจ้งเตือนสแกน QR ของ OA (LINE OA Manager → หน้าแรก → เพิ่มเพื่อน)
+  ⚠ ใครก็ตามที่เพิ่มเพื่อน OA จะได้รับแจ้งเตือนด้วย — ไม่ควรเผยแพร่ QR สาธารณะ
+- **ระบุผู้รับ:** หน้าเว็บ → ตั้งค่า → การแจ้งเตือน LINE OA → ใส่ **User ID** (ขึ้นต้นด้วย `U`) หรือ **Group ID** (`C`) → เพิ่มผู้รับ
+  - User ID ของตัวเอง: LINE Developers → channel ของ OA → **Basic settings → Your user ID**
+  - ผู้รับต้องเพิ่มเพื่อน OA ก่อน (กลุ่ม: เชิญ OA เข้ากลุ่ม และเปิด "Allow bot to join group chats" ใน LINE Developers)
+  - ระบุได้สูงสุด 20 ราย · ลบผู้รับทั้งหมด = กลับเป็นส่งถึงเพื่อนทุกคน
+
+### 9.4 ทดสอบ + ตัวเลือก
+หน้าเว็บ → ตั้งค่า → **ส่งข้อความทดสอบ** → ควรขึ้น "ส่งข้อความทดสอบแล้ว…" และได้รับใน LINE ภายในไม่กี่วินาที
+
+| ตัวเลือกในหน้าเว็บ | ข้อความที่บอร์ดส่ง |
+|---|---|
+| แจ้งเมื่อเปิดวาล์ว | 🚰 เปิดวาล์ว — ความขุ่น, มาตรฐาน, สาเหตุ, เวลา, วันนี้เปิดกี่ครั้ง |
+| แจ้งเมื่อปิดวาล์ว | ✅/⏱ ปิดวาล์ว — เปิดนานเท่าไร, ความขุ่นสูงสุด |
+| แจ้งเมื่อบอร์ดเปิดเครื่องใหม่ / กลับมาออนไลน์ | 🔄 เริ่มทำงาน (ไฟดับ/รีสตาร์ท) · 📶 กลับมาออนไลน์ + หลุดไปนานเท่าไร (หลุดเกิน 1 นาที) |
+| ส่งสรุปรายวันเวลา (0–23, -1 = ปิด) | 📊 สรุปประจำวัน — จำนวนครั้ง, เวลาเปิดรวม, ความขุ่นเฉลี่ย/สูงสุด (ค่าเริ่มต้น 18:00) |
+| (แจ้งเสมอ) | ⚠️ เซ็นเซอร์ผิดปกติ / ✅ กลับมาปกติ |
+
+รายการเหตุการณ์บนเว็บจะมีป้าย **LINE ✓** เมื่อส่งสำเร็จ
+
+### 9.5 ข้อจำกัดที่ควรรู้
+- **แจ้ง "ออฟไลน์" ทันทีไม่ได้** — ตอนเน็ตหลุด บอร์ดส่ง LINE ไม่ได้เช่นกัน จึงแจ้งเมื่อ **กลับมาออนไลน์** (บอกระยะเวลาที่หลุด) และหน้าเว็บขึ้น "ออฟไลน์" ภายใน ~20 วินาที
+  ถ้าต้องการแจ้งทันทีที่บอร์ดหายไป ต้องมีระบบกลางเฝ้า (Cloud Functions แพ็กเกจ Blaze หรือรุ่นเซิร์ฟเวอร์ Node เดิม)
+- **โควตาข้อความ:** แพ็กเกจฟรีของ LINE OA จำกัดจำนวนข้อความต่อเดือน (ไทย ~300 ข้อความ — หน้าเว็บแสดงยอดจริงจาก LINE)
+  นับ **ต่อผู้รับ** เช่น เปิด+ปิดวาล์ว 1 รอบ ถึงเพื่อน 3 คน = 6 ข้อความ
+  - บอร์ดจำกัดแจ้งเปิด/ปิดวาล์วไม่เกิน 12 ข้อความ/ชั่วโมง (เกินแล้วรวบยอดบอกในข้อความถัดไป) — ปรับได้ที่ `LINE_MAX_VALVE_MSG_PER_HOUR` ใน `secrets.h`
+  - ประหยัดโควตา: ปิด "แจ้งเมื่อปิดวาล์ว" แล้วใช้สรุปรายวันแทน
+  - โควตาหมด → หน้าเว็บขึ้น ⚠ เกินโควตา · วาล์วยังทำงานตามปกติ
+
+| ปัญหา | วิธีแก้ |
+|---|---|
+| แผงข้อมูลขึ้น "ยังไม่ได้ตั้งค่า" | ยังไม่ได้ใส่ `LINE_CHANNEL_ACCESS_TOKEN` หรือยังไม่ได้ Upload ใหม่ |
+| ⚠ LINE token ไม่ถูกต้อง | Issue token ใหม่แล้วคัดลอกให้ครบ |
+| ⚠ LINE ปฏิเสธคำขอ (The property, 'to'…) | User ID/Group ID ผิด หรือผู้รับยังไม่ได้เพิ่มเพื่อน OA |
+| ⚠ เกินโควตา | รอเดือนใหม่ / ลดผู้รับ / ปิดแจ้งปิดวาล์ว / อัปเกรดแพ็กเกจ LINE OA |
+| Serial: `[line] ... -1` ทั้งที่ Firebase ใช้ได้ | ปัญหาใบรับรอง → ตั้ง `#define LINE_INSECURE_TLS 1` ใน `secrets.h` ชั่วคราว |
+
 ## โควตาฟรี (Spark) พอไหม
 
 | รายการ | ใช้จริงโดยประมาณ (1 บอร์ด) | ฟรี |
@@ -172,7 +230,8 @@ V=4.180 NTU=0.8 valve=CLOSED mode=auto above=0s normal=12s [cloud OK]
 | พื้นที่เก็บข้อมูล | ~0.3 MB/วัน (ประวัติทุก 20 วิ) ≈ 100 MB/ปี | 1 GB |
 | ดาวน์โหลด | ~1–2 GB/เดือน (ส่วนใหญ่จากบอร์ดอ่านคำสั่งทุก 2 วิ) | 10 GB/เดือน |
 | ผู้ใช้เปิดเว็บพร้อมกัน | ไม่กี่คน | 100 การเชื่อมต่อ |
-| Netlify | ไฟล์เดียว 300 KB | 100 GB/เดือน |
+| Netlify | ไฟล์เดียว ~310 KB | 100 GB/เดือน |
+| LINE OA (ฟรี) | ขึ้นกับจำนวนเหตุการณ์ × ผู้รับ | ~300 ข้อความ/เดือน (ดูขั้นที่ 9.5) |
 
 ถ้าใช้งานหลายปี: Realtime Database → Data → `devices/esp32-…/history` → ลบทิ้งได้เป็นครั้งคราว
 (สถิติรายวัน/รายเดือนอยู่ใน `daily` ไม่หายไปด้วย)
@@ -183,9 +242,12 @@ V=4.180 NTU=0.8 valve=CLOSED mode=auto above=0s normal=12s [cloud OK]
 admins/{uid}: true
 devices/esp32-turbidity-01/
   ctrl     mode(auto|open|close), threshold_ntu, open_delay_s, close_delay_s, max_open_s,
-           clean_voltage, cal_req, cal_result, updated_by, updated_at      ← มือถือเขียน / บอร์ดอ่าน
-  status   ntu, voltage, valve, mode, sensor_fault, rssi, fw, uptime_s, ts  ← บอร์ดเขียนทุก 5 วิ
-  events/  valve_open, valve_close, max_open_lock, sensor_fault, reboot ...
+           clean_voltage, cal_req, cal_result, updated_by, updated_at,
+           alert_on_open/close/offline, daily_summary_hour, line_to/{id}: ชื่อ,
+           line_test_req, line_test_result                                 ← มือถือเขียน / บอร์ดอ่าน
+  status   ntu, voltage, valve, mode, sensor_fault, rssi, fw, uptime_s, ts,
+           line{on, to, sent, quota, used, err}                           ← บอร์ดเขียนทุก 5 วิ
+  events/  valve_open, valve_close, max_open, sensor_fault, reboot ... (+ line_sent)
   history/ {ts, ntu, valve} ทุก 20 วิ
   daily/YYYY-MM-DD  blowdowns, open_s, turbid_s, ntu_min/max/avg
 ```
@@ -193,8 +255,8 @@ devices/esp32-turbidity-01/
 ## ทดสอบอัตโนมัติ (สำหรับนักพัฒนา)
 
 ```sh
-sh firebase/test/run_tests.sh          # เฟิร์มแวร์จริง ⇄ Firebase Emulator + กฎความปลอดภัย (54 ข้อ)
-WEB=1 sh firebase/test/run_tests.sh    # + หน้าเว็บบนมือถือจำลอง iPhone 13 ⇄ บอร์ดจำลอง (25 ข้อ)
+sh firebase/test/run_tests.sh          # เฟิร์มแวร์จริง ⇄ Firebase Emulator + ตัวจำลอง LINE + กฎความปลอดภัย (88 ข้อ)
+WEB=1 sh firebase/test/run_tests.sh    # + หน้าเว็บบนมือถือจำลอง iPhone 13 ⇄ บอร์ดจำลอง (37 ข้อ)
 ```
 
 ต้องมี Node 18+, Java 21+, g++ (และ Playwright + Chromium สำหรับ `WEB=1`)

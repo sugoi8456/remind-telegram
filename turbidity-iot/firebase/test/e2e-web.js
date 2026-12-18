@@ -12,6 +12,8 @@ const DEVSIM = process.env.DEVSIM;                       // ไฟล์โป�
 const SITE = 'http://localhost:8765/';
 const DB = 'http://127.0.0.1:9000', NS = 'demo-aquaguard-default-rtdb';
 const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:';
+const LINE_MOCK = 'http://127.0.0.1:9110';   // line-mock.js
+const lineLog = () => http('GET', `${LINE_MOCK}/__log`).then((r) => r.json || []);
 
 let fails = 0, checks = 0;
 const check = (ok, msg) => { checks++; if (!ok) { fails++; console.log('  FAIL:', msg); } else console.log('  ok  ', msg); };
@@ -34,6 +36,7 @@ async function waitFor(fn, ms, every = 200) {
   // ---------- เตรียมข้อมูล ----------
   await http('DELETE', 'http://127.0.0.1:9099/emulator/v1/projects/demo-aquaguard/accounts');
   await owner('DELETE', '/');
+  await http('POST', `${LINE_MOCK}/__reset`, {});
   await signUp('owner@example.org', 'admin-pass-123');
   await signUp('esp32-turbidity-01@aquaguard.example.com', 'device-pass-123');
   await signUp('stranger@example.org', 'stranger-pass-1');
@@ -137,6 +140,38 @@ async function waitFor(fn, ms, every = 200) {
   await page.click('#btnCalib');
   const calTxt = await waitFor(() => page.locator('#tooltip').textContent().then((x) => (/น้ำสะอาด = ([\d.]+)/.exec(x) || [])[1]), 15000);
   check(calTxt && Math.abs(Number(calTxt) - 4.1) < 0.02, `คาลิเบรตสำเร็จ (น้ำสะอาด = ${calTxt} V)`);
+  await page.keyboard.press('Escape');
+
+  console.log('[7b] LINE OA: สถานะ, ผู้รับ, ปุ่มทดสอบ, ตัวเลือกแจ้งเตือน');
+  const U1 = 'U0123456789abcdef0123456789abcdef';
+  check(await waitFor(() => page.locator('#iLine').textContent().then((x) => /เชื่อมต่อแล้ว · ส่งถึงเพื่อน OA ทุกคน · ใช้ไป \d+\/300/.test(x) && x), 15000), 'แผงข้อมูล: LINE เชื่อมต่อแล้ว (broadcast + ยอดโควตา)');
+  const ll = await lineLog();
+  check(ll.some((m) => m.kind === 'broadcast' && m.text.includes('เปิดวาล์ว')) && ll.some((m) => m.text.includes('ปิดวาล์ว')), 'บอร์ดส่ง LINE ตอนเปิด/ปิดวาล์วจากมือถือ');
+  check(await waitFor(() => page.locator('#eventList').textContent().then((x) => x.includes('LINE ✓ ทุกคน')), 12000), 'รายการเหตุการณ์แสดง "LINE ✓ ทุกคน"');
+  await page.click('#btnSettings');
+  check(await waitFor(() => page.locator('#recipList').textContent().then((x) => x.includes('broadcast')), 5000), 'ไม่มีผู้รับ → แจ้งว่าส่งถึงเพื่อนทุกคน');
+  await page.fill('#fbRecipId', 'bad-id');
+  await page.click('#fbRecipAdd');
+  check(await waitFor(() => page.locator('#tooltip').textContent().then((x) => x.includes('รูปแบบ ID ไม่ถูกต้อง')), 4000), 'ID ผิดรูปแบบ → แจ้งเตือน');
+  await page.fill('#fbRecipId', U1);
+  await page.fill('#fbRecipName', 'สมชาย');
+  await page.click('#fbRecipAdd');
+  check(await waitFor(() => page.locator('#recipList').textContent().then((x) => x.includes('สมชาย')), 6000), 'เพิ่มผู้รับ "สมชาย" แล้วแสดงในรายการ');
+  await page.waitForTimeout(2500);                                   // ให้บอร์ดอ่านรายชื่อผู้รับใหม่
+  await page.click('#btnTestLine');
+  check(await waitFor(() => page.locator('#tooltip').textContent().then((x) => x.includes('ส่งข้อความทดสอบแล้ว 1/1 ราย')), 20000), 'ปุ่มทดสอบ → "ส่งข้อความทดสอบแล้ว 1/1 ราย"');
+  check((await lineLog()).some((m) => m.kind === 'push' && m.to === U1 && m.text.includes('ทดสอบการแจ้งเตือน')), 'LINE ได้รับข้อความทดสอบถึง User ID ที่เพิ่ม');
+  await page.locator('#recipList').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(OUT, 'm5-line-settings.png') });
+  await page.uncheck('input[name=alert_on_close]');
+  await page.fill('input[name=daily_summary_hour]', '7');
+  await page.click('#btnSave');
+  check(await waitFor(async () => { const c = (await owner('GET', '/devices/esp32-turbidity-01/ctrl')).json; return c.alert_on_close === false && c.daily_summary_hour === 7; }, 8000), 'บันทึกตัวเลือก LINE ลง Firebase (ไม่แจ้งปิดวาล์ว, สรุป 07:00)');
+  check(await waitFor(() => page.locator('#iSum').textContent().then((x) => x.includes('07:00')), 8000), 'แผงข้อมูล: สรุปรายวัน 07:00 น.');
+  await page.click('#btnSettings');
+  check(await page.locator('input[name=alert_on_close]').isChecked() === false, 'เปิดตั้งค่าอีกครั้ง → ค่าที่บันทึกยังอยู่');
+  await page.locator('#recipList button').first().click();
+  check(await waitFor(() => page.locator('#recipList').textContent().then((x) => x.includes('broadcast')), 6000), 'ลบผู้รับ → กลับเป็นส่งถึงเพื่อนทุกคน');
   await page.keyboard.press('Escape');
 
   console.log('[8] บอร์ดหลุดเน็ต → หน้าเว็บแจ้งออฟไลน์, กลับมา → ออนไลน์');

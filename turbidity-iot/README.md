@@ -25,7 +25,7 @@ turbidity-iot/
 ├── demo-web/                   ← [3] หน้าเว็บตัวอย่างเปิดได้ทันที (ข้อมูลจำลอง ไม่ต้องมีเซิร์ฟเวอร์)
 │   ├── index.html …            ← แบบแยกไฟล์
 │   └── aquaguard-demo.html     ← แบบไฟล์เดียว
-└── firebase/                   ← [4] รุ่นออนไลน์ด้วย Firebase — สั่งจากมือถือผ่าน 4G/5G ได้ทุกที่
+└── firebase/                   ← [4] รุ่นออนไลน์ด้วย Firebase — สั่งจากมือถือผ่าน 4G/5G ได้ทุกที่ + แจ้งเตือน LINE OA
     ├── FIREBASE-GUIDE.md       ← คู่มือติดตั้งทีละขั้น (Firebase + Netlify + ESP32)
     ├── firmware/aquaguard_firebase/  ← โค้ด ESP32 รุ่น Firebase
     ├── web/dist/index.html     ← หน้าเว็บไฟล์เดียวสำหรับ Netlify
@@ -33,8 +33,8 @@ turbidity-iot/
     └── test/                   ← ทดสอบกับ Firebase Emulator (run_tests.sh)
 ```
 
-> **เลือกรุ่น:** ต้องการแจ้งเตือน LINE + เซิร์ฟเวอร์ในบ้าน → ใช้ [1]+[2] ·
-> ต้องการสั่งงานจากมือถือผ่านอินเทอร์เน็ตโดยไม่ต้องเปิดคอมพิวเตอร์ → ใช้ [4] ดู [firebase/FIREBASE-GUIDE.md](firebase/FIREBASE-GUIDE.md)
+> **เลือกรุ่น:** ใช้ในวง Wi‑Fi บ้าน/ฟาร์ม มีคอมพิวเตอร์เปิดเป็นเซิร์ฟเวอร์ → [1]+[2] ·
+> สั่งงานจากมือถือผ่านอินเทอร์เน็ตได้ทุกที่ ไม่ต้องเปิดคอมพิวเตอร์ (มี LINE OA ด้วย — บอร์ดส่งเอง) → [4] ดู [firebase/FIREBASE-GUIDE.md](firebase/FIREBASE-GUIDE.md)
 ---
 
 ## 1. หลักการทำงาน

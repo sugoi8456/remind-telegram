@@ -18,3 +18,8 @@
 #define DEVICE_ID                 "esp32-turbidity-01"
 #define FIREBASE_DEVICE_EMAIL     "esp32-turbidity-01@aquaguard.example.com"
 #define FIREBASE_DEVICE_PASSWORD  "YOUR_DEVICE_PASSWORD"
+
+// LINE Official Account (ไม่บังคับ — เว้นว่างไว้ = ไม่ส่ง LINE)
+//   LINE Developers → channel ของ OA → Messaging API → Channel access token (long-lived) → Issue
+//   ค่านี้อยู่บนบอร์ดเท่านั้น ไม่ถูกส่งขึ้น Firebase/หน้าเว็บ · วิธีตั้งค่า: FIREBASE-GUIDE.md ขั้นที่ 9
+#define LINE_CHANNEL_ACCESS_TOKEN ""

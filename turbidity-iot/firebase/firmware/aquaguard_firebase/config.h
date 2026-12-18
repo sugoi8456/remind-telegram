@@ -47,6 +47,26 @@
 #define FIREBASE_INSECURE_TLS 0
 #endif
 
+// ---------- LINE Official Account (ไม่ใส่ token = ไม่ส่ง LINE) ----------
+// LINE Developers → channel ของ OA → แท็บ Messaging API → Channel access token (long-lived) → Issue
+#ifndef LINE_CHANNEL_ACCESS_TOKEN
+#define LINE_CHANNEL_ACCESS_TOKEN ""
+#endif
+#ifndef LINE_API_URL
+#define LINE_API_URL              "https://api.line.me"
+#endif
+#ifndef LINE_INSECURE_TLS
+#define LINE_INSECURE_TLS 0
+#endif
+// กันโควตาหมด: แจ้งเปิด/ปิดวาล์วได้สูงสุดกี่ข้อความต่อชั่วโมง (เกินแล้วรวบยอดแจ้งในข้อความถัดไป)
+#ifndef LINE_MAX_VALVE_MSG_PER_HOUR
+#define LINE_MAX_VALVE_MSG_PER_HOUR 12
+#endif
+// ขาดการเชื่อมต่อนานเกินเท่านี้ → เมื่อกลับมาออนไลน์ส่ง LINE แจ้ง
+#define OFFLINE_ALERT_MS        60000
+#define LINE_QUOTA_INTERVAL_MS  1800000  // อัปเดตจำนวนข้อความที่ใช้ไปทุก 30 นาที
+#define LINE_MAX_RECIPIENTS     20
+
 // ---------- ขาที่ใช้ ----------
 #define PIN_TURBIDITY    34   // ADC1_CH6 (input-only) ← สัญญาณ A จากเซ็นเซอร์ผ่านวงจรแบ่งแรงดัน
 #define PIN_RELAY        26   // → IN ของ Optocoupler relay module

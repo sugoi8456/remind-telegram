@@ -21,7 +21,11 @@
           ],
           "$id": {
             ".write": "(auth != null && auth.token.email === $dev + '@aquaguard.example.com') && !data.exists()",
-            ".validate": "newData.hasChildren(['type', 'ts']) && newData.child('type').isString() && newData.child('type').val().length <= 20"
+            ".validate": "newData.hasChildren(['type', 'ts']) && newData.child('type').isString() && newData.child('type').val().length <= 20",
+            "line_sent": {
+              ".write": "(auth != null && auth.token.email === $dev + '@aquaguard.example.com')",
+              ".validate": "newData.isNumber() || newData.val() === 'all'"
+            }
           }
         },
         "history": {
@@ -70,6 +74,29 @@
           },
           "updated_at": {
             ".validate": "newData.isNumber()"
+          },
+          "alert_on_open": {
+            ".validate": "newData.isBoolean()"
+          },
+          "alert_on_close": {
+            ".validate": "newData.isBoolean()"
+          },
+          "alert_offline": {
+            ".validate": "newData.isBoolean()"
+          },
+          "daily_summary_hour": {
+            ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 23 && newData.val() % 1 === 0"
+          },
+          "line_to": {
+            "$id": {
+              ".validate": "$id.matches(/^[UCR][0-9a-f]{32}$/) && newData.isString() && newData.val().length <= 40"
+            }
+          },
+          "line_test_req": {
+            ".validate": "newData.isNumber()"
+          },
+          "line_test_result": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
           },
           "$other": {
             ".validate": false

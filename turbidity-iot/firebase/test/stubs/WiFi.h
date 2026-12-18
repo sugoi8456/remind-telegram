@@ -4,7 +4,7 @@
 #define WL_DISCONNECTED 6
 #define WIFI_STA 1
 struct IPAddress { String toString() const { return String("192.168.1.77"); } };
-class WiFiClient { public: virtual ~WiFiClient() {} };
+class WiFiClient { public: virtual ~WiFiClient() {} void stop() {} };
 struct WiFiClass {
   std::atomic<int> st{WL_CONNECTED};
   int status() { return st; }

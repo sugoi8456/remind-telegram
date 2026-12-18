@@ -1,7 +1,8 @@
 // ทดสอบเฟิร์มแวร์รุ่น Firebase ทั้งไฟล์ (aquaguard_firebase.ino) กับ Firebase Emulator ตัวจริง
 // (Auth :9099 + Realtime Database :9000 · โปรเจกต์ demo-aquaguard · กฎจาก firebase/database.rules.json)
 //   เวลาเป็นเวลาจำลอง (เดินเร็วกว่าจริง) แต่ HTTP ทุกคำขอส่งจริงเข้า emulator
-//   รันผ่าน: node firebase/test/run-tests.js
+//   LINE OA ส่งเข้าตัวจำลอง line-mock.js (:9110)
+//   รันผ่าน: sh firebase/test/run_tests.sh
 #define ARDUINOJSON_ENABLE_ARDUINO_STRING 1
 #include <Arduino.h>
 
@@ -25,6 +26,8 @@ WiFiClass WiFi;
 #define FIREBASE_DB_QUERY_EXTRA  "&ns=demo-aquaguard-default-rtdb"
 #define FIREBASE_AUTH_URL        "http://127.0.0.1:9099/identitytoolkit.googleapis.com"
 #define FIREBASE_DEVICE_PASSWORD "device-pass-123"
+#define LINE_CHANNEL_ACCESS_TOKEN "test-line-token"
+#define LINE_API_URL             "http://127.0.0.1:9110"   // line-mock.js
 #include "../firmware/aquaguard_firebase/aquaguard_firebase.ino"
 
 static int fails = 0, checks = 0;
@@ -72,6 +75,16 @@ static std::vector<JsonDocument> eventsOf(const char* type) {
   return v;
 }
 static void ownerPatch(const std::string& body) { std::string o; dbReq("PATCH", "/devices/esp32-turbidity-01/ctrl", body, o); }
+static const std::string LINE_MOCK = "http://127.0.0.1:9110";
+static JsonDocument lineLog() { std::string o; JsonDocument d; raw("GET", LINE_MOCK + "/__log", "", o); deserializeJson(d, o); return d; }
+static void lineReset() { std::string o; raw("POST", LINE_MOCK + "/__reset", "{}", o); }
+static int lineCount(const JsonDocument& log, const char* needle, const char* kind = nullptr) {
+  int n = 0;
+  for (JsonVariantConst m : log.as<JsonArrayConst>())
+    if (std::string(m["text"] | "").find(needle) != std::string::npos && (!kind || m["kind"] == kind)) n++;
+  return n;
+}
+static JsonDocument lastEvent(const char* type) { auto v = eventsOf(type); return v.empty() ? JsonDocument() : v.back(); }
 
 int main() {
   std::string out;
@@ -79,6 +92,7 @@ int main() {
   if (raw("DELETE", "http://127.0.0.1:9099/emulator/v1/projects/demo-aquaguard/accounts", "", out) < 0) {
     std::printf("Firebase Emulator ไม่ทำงาน (ต้องเปิด Auth :9099 + Database :9000)\n"); return 2;
   }
+  if (raw("POST", LINE_MOCK + "/__reset", "{}", out) != 200) { std::printf("ตัวจำลอง LINE ไม่ทำงาน (node firebase/test/line-mock.js)\n"); return 2; }
   dbReq("PUT", "/", "null", out);
   std::string adminUid, devUid;
   const std::string adminTok = signUp("owner@example.org", "admin-pass-123", &adminUid);
@@ -98,6 +112,9 @@ int main() {
   CHECK(st["ntu"].as<float>() <= 5 && st["valve"] == 0 && st["fw"] == FW_VERSION, "status: น้ำใส วาล์วปิด");
   CHECK(gTimeKnown, "บอร์ดรู้เวลาจริงจาก Firebase");
   CHECK(eventsOf("reboot").size() == 1, "บันทึกเหตุการณ์บูต");
+  CHECK(ctrl["alert_on_open"] == true && ctrl["alert_on_close"] == true && ctrl["alert_offline"] == true && ctrl["daily_summary_hour"] == 18, "ctrl มีค่าเริ่มต้นการแจ้งเตือน LINE");
+  run(1);
+  CHECK(lineCount(lineLog(), "อุปกรณ์เริ่มทำงาน", "broadcast") == 1, "LINE: แจ้งบอร์ดเริ่มทำงาน (broadcast ถึงเพื่อนทุกคน)");
 
   std::printf("[2] สั่งเปิดวาล์วจากมือถือ (ctrl.mode = open) → รีเลย์ทำงานภายใน ~2 วินาที\n");
   ownerPatch("{\"mode\":\"open\"}");
@@ -220,19 +237,136 @@ int main() {
   ownerPatch("{\"mode\":\"auto\"}");
   run(2.6);
 
-  std::printf("[11] รหัสผ่านบอร์ดผิด → แจ้งสาเหตุ ไม่ค้าง\n");
+  std::printf("[11] LINE OA: ส่งจากบอร์ดตรง (broadcast / ระบุผู้รับ / ตัวเลือก / ทดสอบ / สรุปรายวัน / กลับมาออนไลน์ / โควตา)\n");
+  const std::string U1 = "U0123456789abcdef0123456789abcdef", G1 = "C0123456789abcdef0123456789abcdef";
+  lineReset(); gLineHourStart = 0; gLineSkipped = 0;
+  ownerPatch("{\"mode\":\"open\"}");
+  run(3);
+  JsonDocument lg = lineLog();
+  CHECK(lineCount(lg, "🚰 เปิดวาล์ว", "broadcast") == 1 && lineCount(lg, "สั่งงานจากเว็บ") == 1, "เปิดวาล์ว → broadcast ข้อความภาษาไทย");
+  CHECK(lineCount(lg, "เวลา: ") == 1 && lineCount(lg, "วันนี้เปิดวาล์วแล้ว") == 1, "ข้อความมีเวลาและจำนวนครั้งวันนี้");
+  CHECK(lastEvent("valve_open")["line_sent"] == "all", "เหตุการณ์บันทึก line_sent = all");
+  CHECK(dbReq("PATCH", "/devices/esp32-turbidity-01/ctrl", "{\"line_to\":{\"" + U1 + "\":\"สมชาย\",\"" + G1 + "\":\"กลุ่มฟาร์ม\"}}", out, adminTok) == 200, "ผู้ดูแลเพิ่มผู้รับ (User ID + Group ID)");
+  run(2.6);
+  CHECK(gLine.toN == 2, "บอร์ดรับรายชื่อผู้รับ 2 ราย");
+  ownerPatch("{\"mode\":\"close\"}");
+  run(3);
+  lg = lineLog();
+  int toU = 0, toG = 0;
+  for (JsonVariantConst m : lg.as<JsonArrayConst>())
+    if (std::string(m["text"] | "").find("ปิดวาล์ว") != std::string::npos) { if (m["to"] == U1) toU++; if (m["to"] == G1) toG++; }
+  CHECK(toU == 1 && toG == 1, "ปิดวาล์ว → push ถึงผู้รับทั้ง 2 ราย");
+  CHECK(lineCount(lg, "เปิดนาน: ") == 2, "ข้อความปิดวาล์วมีระยะเวลาที่เปิด");
+  CHECK(lastEvent("valve_close")["line_sent"] == 2, "เหตุการณ์บันทึก line_sent = 2");
+  JsonDocument stl = dbGet("/devices/esp32-turbidity-01/status");
+  CHECK(stl["line"]["on"] == true && stl["line"]["to"] == 2 && stl["line"]["quota"] == 300 && stl["line"]["used"].as<int>() > 0, "status.line: เปิดใช้, ผู้รับ 2, โควตา 300 + ยอดใช้");
+
+  lineReset();
+  ownerPatch("{\"alert_on_open\":false,\"alert_on_close\":false,\"mode\":\"open\"}");
+  run(3);
+  ownerPatch("{\"mode\":\"close\"}");
+  run(3);
+  CHECK(!relayOn() && lineLog().as<JsonArrayConst>().size() == 0, "ปิดการแจ้งเปิด/ปิดวาล์ว → ไม่ส่ง LINE");
+  sim::adc_mv = 0;
+  run(3);
+  sim::adc_mv = mvFor(4.0f);
+  run(3);
+  lg = lineLog();
+  CHECK(lineCount(lg, "เซ็นเซอร์ความขุ่นผิดปกติ") == 2 && lineCount(lg, "กลับมาทำงานปกติ") == 2, "เซ็นเซอร์เสีย/กลับมาปกติ → แจ้งเสมอ (2 ผู้รับ)");
+  ownerPatch("{\"alert_on_open\":true,\"alert_on_close\":true,\"mode\":\"auto\"}");
+  run(2.6);
+
+  lineReset();
+  ownerPatch("{\"line_test_req\":4321,\"line_test_result\":\"wait\"}");
+  run(2.6);
+  ctrl = dbGet("/devices/esp32-turbidity-01/ctrl");
+  CHECK(ctrl["line_test_req"].isNull() && ctrl["line_test_result"] == "ok:2/2", "ปุ่มทดสอบ → ok:2/2");
+  CHECK(lineCount(lineLog(), "ทดสอบการแจ้งเตือน") == 2, "ข้อความทดสอบถึงผู้รับ 2 ราย");
+
+  std::printf("     สรุปประจำวัน\n");
+  lineReset();
+  const int thaiHour = (int)(((std::time(nullptr) + 7 * 3600) / 3600) % 24);
+  ownerPatch("{\"daily_summary_hour\":" + std::to_string(thaiHour) + "}");
+  run(62);
+  CHECK(lineCount(lineLog(), "📊 สรุปประจำวัน") == 2 && lineCount(lineLog(), "เปิดวาล์ววันนี้") == 2, "ถึงเวลาที่ตั้ง → ส่งสรุปประจำวัน");
+  run(62);
+  CHECK(lineCount(lineLog(), "📊 สรุปประจำวัน") == 2, "สรุปประจำวันส่งวันละครั้ง");
+  ownerPatch("{\"daily_summary_hour\":18}");
+
+  std::printf("     อินเทอร์เน็ตหลุด 70 วินาที แล้วกลับมา\n");
+  lineReset();
+  sim::net_down = true;
+  run(70);
+  sim::net_down = false;
+  run(6);
+  CHECK(lineCount(lineLog(), "📶 อุปกรณ์กลับมาออนไลน์") == 2 && lineCount(lineLog(), "ขาดการเชื่อมต่อประมาณ 1 นาที") == 2, "กลับมาออนไลน์ → แจ้งพร้อมระยะเวลาที่หลุด");
+
+  std::printf("     โควตาหมด / token ผิด / เพดานต่อชั่วโมง\n");
+  raw("POST", LINE_MOCK + "/__mode", "{\"quota_exceeded\":true}", out);
+  ownerPatch("{\"line_test_req\":4322,\"line_test_result\":\"wait\"}");
+  run(2.6);
+  ctrl = dbGet("/devices/esp32-turbidity-01/ctrl");
+  CHECK(std::string(ctrl["line_test_result"] | "").find("fail:") == 0 && std::string(ctrl["line_test_result"] | "").find("โควตา") != std::string::npos, "โควตาหมด → ผลทดสอบแจ้งสาเหตุ");
+  run(6);
+  CHECK(std::string(dbGet("/devices/esp32-turbidity-01/status")["line"]["err"] | "").find("โควตา") != std::string::npos, "status.line.err แจ้งโควตาหมด");
+  lineReset();
+  ownerPatch("{\"line_test_req\":4323,\"line_test_result\":\"wait\"}");
+  run(6);
+  CHECK(dbGet("/devices/esp32-turbidity-01/status")["line"]["err"].isNull(), "ส่งได้อีกครั้ง → ล้างข้อความผิดพลาด");
+
+  LineOa badLine;
+  badLine.begin("wrong-token-0123456789abcdef", LINE_API_URL);
+  CHECK(badLine.send("x", nullptr, 0) == 0 && badLine.lastError().indexOf("token") >= 0, "token ผิด → แจ้ง \"LINE token ไม่ถูกต้อง\"");
+  LineOa noLine; noLine.begin("", LINE_API_URL);
+  CHECK(!noLine.configured() && noLine.send("x", nullptr, 0) == 0, "ไม่ใส่ token → ไม่ส่ง LINE");
+
+  dbReq("PATCH", "/devices/esp32-turbidity-01/ctrl", "{\"line_to\":null}", out, adminTok);
+  run(2.6);
+  CHECK(gLine.toN == 0, "ลบผู้รับหมด → กลับเป็น broadcast");
+  lineReset(); gLineCap = 2; gLineHourStart = 0; gLineSkipped = 0;
+  for (int i = 0; i < 3; i++) { ownerPatch("{\"mode\":\"open\"}"); run(2.6); ownerPatch("{\"mode\":\"close\"}"); run(2.6); }
+  CHECK(lineLog().as<JsonArrayConst>().size() == 2 && gLineSkipped == 4, "เพดานชั่วโมงละ 2 ข้อความ → งดส่ง 4 ข้อความ");
+  gLineHourStart = millis() - 3600001UL;
+  ownerPatch("{\"mode\":\"open\"}"); run(3);
+  CHECK(lineCount(lineLog(), "งดแจ้งเปิด/ปิดวาล์วไป 4 ครั้ง") == 1, "ชั่วโมงใหม่ → ข้อความถัดไปบอกจำนวนที่งดส่ง");
+  ownerPatch("{\"mode\":\"auto\"}"); run(2.6);
+  gLineCap = LINE_MAX_VALVE_MSG_PER_HOUR;
+
+  std::printf("     กฎฐานข้อมูลสำหรับ LINE\n");
+  code = dbReq("PATCH", "/devices/esp32-turbidity-01/ctrl", "{\"line_to\":{\"not-an-id\":\"x\"}}", out, adminTok);
+  CHECK(code == 400 || code == 401 || code == 403, "ID ผู้รับผิดรูปแบบถูกปฏิเสธ");
+  code = dbReq("PATCH", "/devices/esp32-turbidity-01/ctrl", "{\"line_to\":{\"" + U1 + "\":\"x\"}}", out, other);
+  CHECK(code == 401 || code == 403, "บัญชีที่ไม่ใช่ผู้ดูแลเพิ่มผู้รับไม่ได้");
+  code = dbReq("PATCH", "/devices/esp32-turbidity-01/ctrl", "{\"daily_summary_hour\":30}", out, adminTok);
+  CHECK(code == 400 || code == 401 || code == 403, "ชั่วโมงสรุปเกินช่วงถูกปฏิเสธ");
+  {
+    JsonDocument all = dbGet("/devices/esp32-turbidity-01/events"); std::string k;
+    for (JsonPair kv : all.as<JsonObject>()) k = kv.key().c_str();
+    code = dbReq("PUT", "/devices/esp32-turbidity-01/events/" + k + "/line_sent", "5", out, adminTok);
+    CHECK(code == 401 || code == 403, "ผู้ดูแลแก้ line_sent ของเหตุการณ์ไม่ได้ (เขียนได้เฉพาะบอร์ด)");
+    code = dbReq("PUT", "/devices/esp32-turbidity-01/events/" + k + "/type", "\"x\"", out, dTok);
+    CHECK(code == 401 || code == 403, "บอร์ดแก้เนื้อหาเหตุการณ์ย้อนหลังไม่ได้");
+  }
+
+  std::printf("[12] รหัสผ่านบอร์ดผิด → แจ้งสาเหตุ ไม่ค้าง\n");
   FirebaseRtdb bad;
   bad.begin(FIREBASE_DATABASE_URL, FIREBASE_API_KEY, "esp32-turbidity-01@aquaguard.example.com", "wrong-password");
   CHECK(!bad.ensureAuth() && bad.lastError().indexOf("INVALID") >= 0, "ล็อกอินไม่ผ่านพร้อมข้อความ");
   String r; CHECK(bad.get("/devices/esp32-turbidity-01/ctrl", &r) < 0, "ยังไม่ล็อกอินไม่ส่งคำขอ");
 
-  std::printf("[12] Root CA สำหรับ HTTPS จริง\n");
+  std::printf("[13] Root CA สำหรับ HTTPS จริง\n");
   CHECK(std::string(FIREBASE_ROOT_CA).find("BEGIN CERTIFICATE") != std::string::npos, "มีใบรับรองราก");
   size_t n = 0; for (size_t p = 0; (p = std::string(FIREBASE_ROOT_CA).find("BEGIN CERTIFICATE", p)) != std::string::npos; p++) n++;
   CHECK(n == 3, "GTS Root R1/R3/R4");
   CHECK(FIREBASE_INSECURE_TLS == 0, "ค่าเริ่มต้นตรวจใบรับรอง");
   CHECK(dayKey(1765990800000LL) == "2025-12-18", "วันที่ตามเวลาไทย (เที่ยงคืน UTC+7)");
   CHECK(dayKey(1765990799000LL) == "2025-12-17", "ก่อนเที่ยงคืนไทย 1 วินาที");
+  CHECK(fmtThai(1765990800000LL) == "18/12/2568 00:00 น.", "เวลาไทยในข้อความ LINE (พ.ศ.)");
+  CHECK(fmtDuration(75) == "1 นาที 15 วินาที" && fmtDuration(3720) == "1 ชม. 2 นาที", "รูปแบบระยะเวลา");
+  {
+    size_t m = 0; for (size_t p = 0; (p = std::string(LINE_ROOT_CA).find("BEGIN CERTIFICATE", p)) != std::string::npos; p++) m++;
+    CHECK(m == 8 && LINE_INSECURE_TLS == 0, "Root CA สำหรับ api.line.me (8 ราย) + ตรวจใบรับรอง");
+  }
 
   std::printf("\nHTTP requests to emulator: %d\n", (int)sim::http_requests);
   std::printf("%d/%d checks passed\n", checks - fails, checks);

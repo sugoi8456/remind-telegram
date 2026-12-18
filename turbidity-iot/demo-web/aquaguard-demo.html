@@ -1288,7 +1288,7 @@ function renderStatus(s) {
   $('iUp').textContent = d.uptime_s != null ? fmtDur(d.uptime_s) : '-';
   $('iDelay').textContent = `ขุ่น ${cfg.open_delay_s} วิ → เปิด / ใส ${cfg.close_delay_s} วิ → ปิด`;
   $('iMax').textContent = cfg.max_open_s ? fmtDur(cfg.max_open_s) : 'ปิดใช้งาน';
-  $('iLine').textContent = s.line.enabled ? `เชื่อมต่อแล้ว · ผู้รับ ${s.line.recipients} ราย` : 'ยังไม่ได้ตั้งค่า';
+  $('iLine').textContent = s.line.label || (s.line.enabled ? `เชื่อมต่อแล้ว · ผู้รับ ${s.line.recipients} ราย` : 'ยังไม่ได้ตั้งค่า');
   $('iSum').textContent = cfg.daily_summary_hour >= 0 ? `ทุกวัน ${pad(cfg.daily_summary_hour)}:00 น.` : 'ปิด';
   $('cleanV').textContent = d.voltage ? fmtNum(d.voltage, 3) : '-';
 
@@ -1414,7 +1414,7 @@ async function loadRecipients() {
   const box = $('recipList'); box.replaceChildren();
   try {
     const rows = await adminCall('/api/line/recipients');
-    if (!rows.length) box.append(el('p', { class: 'muted small' }, `ยังไม่มีผู้รับ — เพิ่มเพื่อน LINE OA แล้วพิมพ์ "สมัคร <รหัส>"`));
+    if (!rows.length) box.append(el('p', { class: 'muted small' }, window.AQ_RECIP_EMPTY || `ยังไม่มีผู้รับ — เพิ่มเพื่อน LINE OA แล้วพิมพ์ "สมัคร <รหัส>"`));
     for (const r of rows) {
       const del = el('button', { type: 'button' }, 'ลบ');
       del.onclick = async () => { await adminCall(`/api/line/recipients/${encodeURIComponent(r.id)}`, { method: 'DELETE' }); loadRecipients(); };
@@ -1459,7 +1459,7 @@ function boot() {
   });
   $('yearSel').onchange = (e) => { selYear = +e.target.value; loadStats(); };
   $('btnTestLine').onclick = async () => {
-    try { const r = await adminCall('/api/line/test', { method: 'POST' }); toast(`ส่งแล้ว ${r.sent} ราย`); } catch (e) { toast(e.message); }
+    try { const r = await adminCall('/api/line/test', { method: 'POST' }); toast(r.message || `ส่งแล้ว ${r.sent} ราย`); } catch (e) { toast(e.message); }
   };
   $('btnCalib').onclick = async () => {
     if (!confirm('เซ็นเซอร์อยู่ในน้ำสะอาดและค่านิ่งแล้วใช่ไหม?')) return;

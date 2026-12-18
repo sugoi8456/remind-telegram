@@ -441,7 +441,11 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
   .fb-user{display:flex;align-items:center;gap:8px;font-size:13px}
   .fb-user button{font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;cursor:pointer}
   .fb-hide{display:none!important}
-  .fb-cloud{font-size:12px}`;
+  .fb-cloud{font-size:12px}
+  .fb-addrecip{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0}
+  .fb-addrecip input{font:inherit;font-size:15px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;min-width:0}
+  .fb-addrecip button{justify-self:start}
+  .fb-linestat{margin:4px 0 8px}`;
 
   function el(tag, attrs = {}, ...kids) {
     const e = document.createElement(tag);
@@ -490,9 +494,24 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     document.head.append(el('style', {}, css));
     gateBody = el('div'); gate = el('div', { class: 'fb-gate', hidden: '' }, gateBody);
     document.body.append(gate);
-    // ส่วนของรุ่นเซิร์ฟเวอร์ที่ไม่มีในรุ่น Firebase (LINE OA / สรุปรายวัน)
-    for (const id of ['iLine', 'iSum']) document.getElementById(id)?.parentElement?.classList.add('fb-hide');
-    document.getElementById('recipList')?.closest('fieldset')?.classList.add('fb-hide');
+    // LINE OA: บอร์ดส่งข้อความเอง — หน้าเว็บตั้งผู้รับ/ตัวเลือก (เก็บใน ctrl)
+    window.AQ_RECIP_EMPTY = 'ยังไม่ได้ระบุผู้รับ → ส่งถึงทุกคนที่เพิ่มเพื่อน LINE OA (broadcast)';
+    const off = document.querySelector('input[name="alert_offline"]');
+    if (off?.parentElement) off.parentElement.lastChild.textContent = ' แจ้งเมื่อบอร์ดเปิดเครื่องใหม่ (ไฟดับ/รีสตาร์ท) หรือกลับมาออนไลน์หลังเน็ตหลุด';
+    const list = document.getElementById('recipList');
+    if (list) {
+      const idIn = el('input', { id: 'fbRecipId', placeholder: 'User ID หรือ Group ID (U… / C…)', autocomplete: 'off', spellcheck: 'false' });
+      const nameIn = el('input', { id: 'fbRecipName', placeholder: 'ชื่อผู้รับ (ไม่บังคับ)', autocomplete: 'off' });
+      const add = el('button', { type: 'button', class: 'btn btn-glass', id: 'fbRecipAdd' }, 'เพิ่มผู้รับ');
+      add.onclick = async () => {
+        try { await addRecipient(idIn.value, nameIn.value); idIn.value = ''; nameIn.value = ''; window.loadRecipients?.(); window.toast?.('เพิ่มผู้รับแล้ว'); }
+        catch (x) { window.toast?.(x.message); }
+      };
+      list.before(el('p', { class: 'muted small fb-linestat', id: 'fbLineStat' }, ''));
+      list.after(el('div', { class: 'fb-addrecip' }, idIn, nameIn, add),
+        el('p', { class: 'muted small' }, 'User ID ของตัวเอง: LINE Developers → channel ของ OA → Basic settings → Your user ID · ' +
+          'ข้อความส่งจากบอร์ดโดยตรง (Channel access token อยู่ใน secrets.h ของบอร์ด ไม่อยู่บนเว็บ)'));
+    }
     // ผู้ใช้ที่ล็อกอิน + ออกจากระบบ
     const top = document.querySelector('.top-right');
     if (top) {
@@ -588,11 +607,30 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
   }
 
   // ---------------------------------------------------------------- แปลงข้อมูลให้หน้าเว็บ
-  const DEFAULTS = { threshold_ntu: 5, open_delay_s: 10, close_delay_s: 10, max_open_s: 30, clean_voltage: 4.2, mode: 'auto' };
+  const DEFAULTS = { threshold_ntu: 5, open_delay_s: 10, close_delay_s: 10, max_open_s: 30, clean_voltage: 4.2, mode: 'auto',
+    alert_on_open: true, alert_on_close: true, alert_offline: true, daily_summary_hour: 18 };
   function config() {
     const c = { ...DEFAULTS, ...(S.ctrl || {}) };
     return { threshold_ntu: c.threshold_ntu, open_delay_s: c.open_delay_s, close_delay_s: c.close_delay_s, max_open_s: c.max_open_s,
-      clean_voltage: c.clean_voltage, mode: c.mode, alert_on_open: 0, alert_on_close: 0, alert_offline: 0, daily_summary_hour: -1 };
+      clean_voltage: c.clean_voltage, mode: c.mode, alert_on_open: c.alert_on_open, alert_on_close: c.alert_on_close,
+      alert_offline: c.alert_offline, daily_summary_hour: c.daily_summary_hour };
+  }
+
+  // สถานะ LINE ที่บอร์ดรายงาน (status.line) → ข้อความสั้นสำหรับหน้าเว็บ
+  function lineInfo() {
+    const st = S.status || {}, l = st.line || {}, to = Object.keys((S.ctrl || {}).line_to || {}).length;
+    let label;
+    if (!st.ts) label = 'รอข้อมูลจากบอร์ด';
+    else if (!l.on) label = 'ยังไม่ได้ตั้งค่า — ใส่ LINE_CHANNEL_ACCESS_TOKEN ใน secrets.h ของบอร์ด';
+    else {
+      label = `เชื่อมต่อแล้ว · ${to ? `ผู้รับ ${to} ราย` : 'ส่งถึงเพื่อน OA ทุกคน'}`;
+      if (l.quota > 0) label += ` · ใช้ไป ${l.used}/${l.quota} ข้อความเดือนนี้`;
+      else if (l.quota === -1) label += ` · ใช้ไป ${l.used} ข้อความเดือนนี้`;
+      if (l.err) label += ` · ⚠ ${l.err}`;
+    }
+    const stat = document.getElementById('fbLineStat');
+    if (stat) stat.textContent = `สถานะ: ${label}`;
+    return { enabled: !!l.on, recipients: to, label };
   }
 
   function dayRow(k) {
@@ -628,7 +666,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       open_blowdown: st.valve ? { start_ts: st.ts - (st.open_for_s || 0) * 1000, peak_ntu: st.peak_ntu ?? st.ntu } : null,
       counts: { today: { count: d.blowdowns, open_s: d.open_s }, month: { count: m.blowdowns, open_s: m.open_s },
         year: { count: y.blowdowns, open_s: y.open_s }, total: all.blowdowns },
-      line: { enabled: false, recipients: 0 },
+      line: lineInfo(),
     };
   }
 
@@ -654,7 +692,10 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     }
   }
   function events(limit) {
-    return S.events.slice(0, limit).map((e) => { const [level, message] = eventView(e); return { id: e.id, ts: e.ts, type: e.type, level, message }; });
+    return S.events.slice(0, limit).map((e) => {
+      const [level, message] = eventView(e);
+      return { id: e.id, ts: e.ts, type: e.type, level, message, line_sent: e.line_sent === 'all' ? 'ทุกคน' : e.line_sent || 0 };
+    });
   }
 
   // ประวัติค่าความขุ่น: โหลดช่วงที่ขอครั้งแรก แล้วโหลดเฉพาะส่วนที่เพิ่มขึ้น (ประหยัดเน็ตมือถือ)
@@ -723,6 +764,8 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     num('threshold_ntu', 0, 3000); num('open_delay_s', 1, 3600); num('close_delay_s', 1, 3600); num('max_open_s', 0, 86400);
     for (const k of ['open_delay_s', 'close_delay_s', 'max_open_s']) if (k in patch) patch[k] = Math.round(patch[k]);
     if (['auto', 'open', 'close'].includes(body.mode)) patch.mode = body.mode;
+    for (const k of ['alert_on_open', 'alert_on_close', 'alert_offline']) if (typeof body[k] === 'boolean') patch[k] = body[k];
+    if (body.daily_summary_hour != null && Number.isFinite(+body.daily_summary_hour)) patch.daily_summary_hour = Math.min(23, Math.max(-1, Math.round(+body.daily_summary_hour)));
     if (!Object.keys(patch).length) return { ok: true, config: config() };
     patch.updated_by = S.user.email || S.user.uid; patch.updated_at = serverTimestamp();
     await withTimeout(update(ref(fb.db, path('ctrl')), patch), 10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
@@ -744,6 +787,46 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       }
     }
     const e = new Error('บอร์ดไม่ตอบภายใน 15 วินาที'); e.status = 504; throw e;
+  }
+
+  // ---------------------------------------------------------------- LINE OA
+  const LINE_ID = /^[UCR][0-9a-f]{32}$/;
+  function recipients() {
+    const to = (S.ctrl || {}).line_to || {};
+    return Object.entries(to).map(([id, name]) => ({ id, name: name || '', type: id[0] === 'U' ? 'user' : 'group', active: 1 }));
+  }
+  async function addRecipient(id, name) {
+    needAdmin();
+    id = String(id || '').trim(); name = String(name || '').trim().slice(0, 40);
+    if (!LINE_ID.test(id)) throw new Error('รูปแบบ ID ไม่ถูกต้อง — ต้องขึ้นต้นด้วย U (ผู้ใช้) หรือ C (กลุ่ม) ตามด้วยตัวอักษร 32 ตัว');
+    if (recipients().length >= 20) throw new Error('เพิ่มผู้รับได้สูงสุด 20 ราย');
+    const { ref, set } = fb.m;
+    await withTimeout(set(ref(fb.db, path(`ctrl/line_to/${id}`)), name || (id[0] === 'U' ? 'ผู้ใช้' : 'กลุ่ม')), 10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
+    return { ok: true };
+  }
+  async function removeRecipient(id) {
+    needAdmin();
+    if (!LINE_ID.test(id)) throw new Error('ไม่พบผู้รับ');
+    const { ref, remove } = fb.m;
+    await withTimeout(remove(ref(fb.db, path(`ctrl/line_to/${id}`))), 10000, 'ลบไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
+    return { ok: true };
+  }
+  async function lineTest() {
+    needAdmin();
+    if (!status().online) { const e = new Error('บอร์ดออฟไลน์ — ทดสอบได้เมื่อบอร์ดออนไลน์ (บอร์ดเป็นผู้ส่ง LINE)'); e.status = 409; throw e; }
+    const { ref, update, serverTimestamp } = fb.m;
+    await update(ref(fb.db, path('ctrl')), { line_test_req: serverTimestamp(), line_test_result: 'wait' });
+    const t0 = Date.now();
+    while (Date.now() - t0 < 25000) {
+      await new Promise((r) => setTimeout(r, 400));
+      const c = S.ctrl || {}, res = c.line_test_result || '';
+      if (c.line_test_req == null && res && res !== 'wait') {
+        if (res === 'ok:all') return { ok: true, sent: 'all', message: 'ส่งข้อความทดสอบถึงเพื่อน LINE OA ทุกคนแล้ว' };
+        if (res.startsWith('ok:')) return { ok: true, sent: res.slice(3), message: `ส่งข้อความทดสอบแล้ว ${res.slice(3)} ราย` };
+        const e = new Error(`ส่ง LINE ไม่สำเร็จ: ${res.replace(/^fail:/, '')}`); e.status = 502; throw e;
+      }
+    }
+    const e = new Error('บอร์ดไม่ตอบภายใน 25 วินาที'); e.status = 504; throw e;
   }
 
   function withTimeout(p, ms, msg) {
@@ -777,8 +860,10 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     if (p === '/api/stats/yearly') return statsYearly();
     if (p === '/api/config' && method === 'PUT') return putConfig(body || {});
     if (p === '/api/calibrate' && method === 'POST') return calibrate();
-    if (p === '/api/line/recipients') return [];
-    if (p === '/api/line/test') { const e = new Error('รุ่น Firebase ยังไม่รองรับ LINE OA'); e.status = 501; throw e; }
+    if (p === '/api/line/recipients' && method === 'GET') { needAdmin(); return recipients(); }
+    if (p === '/api/line/recipients' && method === 'POST') return addRecipient(body?.id, body?.name);
+    if (p.startsWith('/api/line/recipients/') && method === 'DELETE') return removeRecipient(decodeURIComponent(p.slice(21)));
+    if (p === '/api/line/test' && method === 'POST') return lineTest();
     const e = new Error('not found'); e.status = 404; throw e;
   }
 
@@ -1588,7 +1673,7 @@ function renderStatus(s) {
   $('iUp').textContent = d.uptime_s != null ? fmtDur(d.uptime_s) : '-';
   $('iDelay').textContent = `ขุ่น ${cfg.open_delay_s} วิ → เปิด / ใส ${cfg.close_delay_s} วิ → ปิด`;
   $('iMax').textContent = cfg.max_open_s ? fmtDur(cfg.max_open_s) : 'ปิดใช้งาน';
-  $('iLine').textContent = s.line.enabled ? `เชื่อมต่อแล้ว · ผู้รับ ${s.line.recipients} ราย` : 'ยังไม่ได้ตั้งค่า';
+  $('iLine').textContent = s.line.label || (s.line.enabled ? `เชื่อมต่อแล้ว · ผู้รับ ${s.line.recipients} ราย` : 'ยังไม่ได้ตั้งค่า');
   $('iSum').textContent = cfg.daily_summary_hour >= 0 ? `ทุกวัน ${pad(cfg.daily_summary_hour)}:00 น.` : 'ปิด';
   $('cleanV').textContent = d.voltage ? fmtNum(d.voltage, 3) : '-';
 
@@ -1714,7 +1799,7 @@ async function loadRecipients() {
   const box = $('recipList'); box.replaceChildren();
   try {
     const rows = await adminCall('/api/line/recipients');
-    if (!rows.length) box.append(el('p', { class: 'muted small' }, `ยังไม่มีผู้รับ — เพิ่มเพื่อน LINE OA แล้วพิมพ์ "สมัคร <รหัส>"`));
+    if (!rows.length) box.append(el('p', { class: 'muted small' }, window.AQ_RECIP_EMPTY || `ยังไม่มีผู้รับ — เพิ่มเพื่อน LINE OA แล้วพิมพ์ "สมัคร <รหัส>"`));
     for (const r of rows) {
       const del = el('button', { type: 'button' }, 'ลบ');
       del.onclick = async () => { await adminCall(`/api/line/recipients/${encodeURIComponent(r.id)}`, { method: 'DELETE' }); loadRecipients(); };
@@ -1759,7 +1844,7 @@ function boot() {
   });
   $('yearSel').onchange = (e) => { selYear = +e.target.value; loadStats(); };
   $('btnTestLine').onclick = async () => {
-    try { const r = await adminCall('/api/line/test', { method: 'POST' }); toast(`ส่งแล้ว ${r.sent} ราย`); } catch (e) { toast(e.message); }
+    try { const r = await adminCall('/api/line/test', { method: 'POST' }); toast(r.message || `ส่งแล้ว ${r.sent} ราย`); } catch (e) { toast(e.message); }
   };
   $('btnCalib').onclick = async () => {
     if (!confirm('เซ็นเซอร์อยู่ในน้ำสะอาดและค่านิ่งแล้วใช่ไหม?')) return;

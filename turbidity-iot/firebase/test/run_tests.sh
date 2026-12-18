@@ -1,5 +1,5 @@
 #!/bin/sh
-# ทดสอบรุ่น Firebase ทั้งหมดกับ Firebase Emulator (ไม่ต้องมีโปรเจกต์จริง/ไม่ต้องมีบอร์ด)
+# ทดสอบรุ่น Firebase ทั้งหมดกับ Firebase Emulator + ตัวจำลอง LINE (ไม่ต้องมีโปรเจกต์จริง/ไม่ต้องมีบอร์ด/ไม่ส่ง LINE จริง)
 #   ต้องมี: Node 18+, Java 21+, g++ และ (ถ้าจะทดสอบหน้าเว็บ) Playwright + Chromium
 #   ใช้:  sh firebase/test/run_tests.sh          → ทดสอบเฟิร์มแวร์ + กฎความปลอดภัย
 #         WEB=1 sh firebase/test/run_tests.sh    → + ทดสอบหน้าเว็บบนมือถือจำลอง (iPhone 13)
@@ -21,6 +21,14 @@ if ! curl -s -o /dev/null http://127.0.0.1:9000/.json; then
   trap 'kill $EMU 2>/dev/null' EXIT
   i=0; until curl -s -o /dev/null http://127.0.0.1:9099/ && curl -s -o /dev/null http://127.0.0.1:9000/.json; do
     i=$((i+1)); [ $i -gt 60 ] && { cat emu.log; exit 1; }; sleep 1; done
+fi
+
+if ! curl -s -o /dev/null http://127.0.0.1:9110/__log; then
+  echo "เริ่มตัวจำลอง LINE Messaging API (:9110)..."
+  node "$HERE/line-mock.js" > line-mock.log 2>&1 &
+  LINEMOCK=$!
+  trap 'kill $LINEMOCK ${EMU:-} 2>/dev/null' EXIT
+  sleep 1
 fi
 
 CXX=${CXX:-g++}

@@ -26,6 +26,8 @@ WiFiClass WiFi;
 #define FIREBASE_DB_QUERY_EXTRA  "&ns=demo-aquaguard-default-rtdb"
 #define FIREBASE_AUTH_URL        "http://127.0.0.1:9099/identitytoolkit.googleapis.com"
 #define FIREBASE_DEVICE_PASSWORD "device-pass-123"
+#define LINE_CHANNEL_ACCESS_TOKEN "test-line-token"
+#define LINE_API_URL             "http://127.0.0.1:9110"   // line-mock.js
 #include "../firmware/aquaguard_firebase/aquaguard_firebase.ino"
 
 int main() {
