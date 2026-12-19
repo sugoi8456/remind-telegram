@@ -42,9 +42,6 @@ body {
 }
 
 /* ---------- สภาพแวดล้อม (พื้นหลังฉากภูเขา–ทะเลสาบ เบลอเล็กน้อยเหมือนอยู่ไกล) ---------- */
-.env { position: fixed; inset: -20px; z-index: -1; pointer-events: none; }
-.env svg { width: 100%; height: 100%; display: block; filter: blur(3px) saturate(115%); }
-.env::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent 30%, rgba(5,12,28,.55) 100%); }
 
 /* ---------- หน้าต่างลอย ---------- */
 .glass {
@@ -530,3 +527,48 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
   .tbl { font-size: 0.74rem; }
   .tbl th, .tbl td { padding: 6px 4px; }
 }
+
+/* =====================================================================
+   ธีม Parallax: ฉากหลังหลายชั้น (ท้องฟ้า → ภูเขาไกล → ภูเขากลาง → เนินป่า → ทะเลสาบ → ละอองน้ำ)
+   - ชั้นที่อยู่ใกล้เลื่อนเร็วกว่า (app.js ตั้ง transform ตามการเลื่อนหน้า + ตำแหน่งเมาส์)
+   - --p = สัดส่วนที่เลื่อนลงมา (0 บนสุด → 1 ล่างสุด): ฟ้าค่อย ๆ มืด ดาวขึ้น น้ำค่อย ๆ ท่วมจนเหมือนดำลงใต้น้ำ
+   ===================================================================== */
+.env.px { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: #0e1f3d; }
+.env.px::after { content: ""; position: absolute; inset: 0; z-index: 9;
+  background: radial-gradient(120% 90% at 50% 40%, transparent 35%, rgba(5,12,28,.5) 100%); }
+.px-layer { position: absolute; left: -64px; right: -64px; top: 0; height: 100vh; height: 100lvh; will-change: transform; }
+.px-layer svg { width: 100%; height: 100%; display: block; }
+.px-sky { top: -6vh; height: 112vh; }
+.px-far { filter: blur(2.5px); opacity: .95; }
+.px-mid { filter: blur(1.2px); }
+.px-water { height: 200vh; height: 200lvh; }
+.px-fore { height: 260vh; height: 260lvh; filter: blur(1.5px); opacity: .5; }
+.px-night { opacity: calc(var(--p, 0) * 1.1); }
+.px-sun { opacity: calc(1 - var(--p, 0) * 1.4); }
+.px-stars { opacity: calc(var(--p, 0) * 1.6 - .2); }
+.px-stars circle { animation: twinkle 3.6s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .25; } }
+.px-wave { animation: wave 6s ease-in-out infinite alternate; }
+@keyframes wave { to { transform: translateX(-100px); } }
+.px-glint { animation: glint 4s ease-in-out infinite; }
+@keyframes glint { 50% { opacity: .2; } }
+.px-rays path { transform-box: fill-box; transform-origin: 50% 0; animation: ray 9s ease-in-out infinite alternate; }
+.px-rays path:nth-child(2) { animation-duration: 12s; } .px-rays path:nth-child(3) { animation-duration: 7s; }
+@keyframes ray { from { transform: skewX(-6deg); opacity: .6; } to { transform: skewX(6deg); opacity: 1; } }
+.px-rays { opacity: calc(var(--p, 0) * 1.5); }
+.px-bubbles circle, .px-fore circle { transform-box: fill-box; animation: bubble 12s linear infinite; }
+@keyframes bubble { from { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } to { transform: translateY(-420px); opacity: 0; } }
+.px-fore circle { animation-name: drift; animation-duration: 10s; }
+@keyframes drift { 0%, 100% { transform: translate(0, 0); opacity: .3; } 50% { transform: translate(30px, -40px); opacity: 1; } }
+/* หัวข้อการ์ดลอยเหนือฉาก: เงาลึกขึ้นเล็กน้อยเมื่ออยู่ใต้น้ำ */
+.card.glass { --elev: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 0 1px var(--rim), 0 calc(30px + var(--p, 0) * 20px) 70px rgba(2, 8, 22, calc(.45 + var(--p, 0) * .2)), 0 6px 18px rgba(4, 10, 24, 0.25); }
+@media (prefers-reduced-motion: reduce) {
+  .px-layer { transform: none !important; }
+  .px-stars circle, .px-wave, .px-glint, .px-rays path, .px-bubbles circle, .px-fore circle { animation: none; }
+}
+/* กระจกใสขึ้นเล็กน้อยให้เห็นฉาก parallax เคลื่อนอยู่ด้านหลัง (ยังคงคอนทราสต์ตัวหนังสือ) */
+:root { --mat: rgba(52, 64, 88, 0.40); }
+.glass { backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); }
+:root { --text-2: rgba(255, 255, 255, 0.80); }   /* ตัวหนังสือรองสว่างขึ้น ให้คอนทราสต์ ≥ 4.5:1 บนกระจกใส */
+.plant-card.glass { background: rgba(36, 46, 68, 0.56); }   /* การ์ดที่อยู่หน้าแสงอาทิตย์ตก: กระจกทึบขึ้นนิด ให้ตัวหนังสืออ่านชัด */
+@media (max-width: 720px) { .plant-card.glass, .topbar.glass { background: rgba(30, 40, 62, 0.64); } }

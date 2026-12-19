@@ -608,5 +608,33 @@ function initSpatial() {
   links.forEach((a) => { const t = document.querySelector(a.getAttribute('href')); if (t) io.observe(t); });
 }
 
+// ---------------------------------------------------------------- Parallax: ฉากหลังหลายชั้นเลื่อนต่างความเร็ว
+//   data-y = ระยะเลื่อนขึ้น (หน่วย vh) เมื่อเลื่อนหน้าจนสุด · data-x = ระยะเลื่อนซ้าย-ขวา (px) ตามเมาส์
+function initParallax() {
+  const env = document.querySelector('.env.px');
+  if (!env || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const layers = [...env.querySelectorAll('.px-layer')].map((el) => ({ el, x: +el.dataset.x || 0, y: +el.dataset.y || 0 }));
+  const root = document.documentElement;
+  let mx = 0, tx = 0, raf = 0, lastP = -1;
+  const frame = () => {
+    raf = 0;
+    const max = Math.max(1, root.scrollHeight - window.innerHeight);
+    const p = Math.min(1, Math.max(0, window.scrollY / max));
+    mx += (tx - mx) * 0.08;                                   // เมาส์: ค่อย ๆ ตามให้นุ่ม
+    if (Math.abs(p - lastP) > 0.0005) { root.style.setProperty('--p', p.toFixed(4)); lastP = p; }
+    const vh = window.innerHeight / 100;
+    for (const l of layers) l.el.style.transform = `translate3d(${(mx * l.x).toFixed(1)}px, ${(-p * l.y * vh).toFixed(1)}px, 0)`;
+    if (Math.abs(tx - mx) > 0.002) raf = requestAnimationFrame(frame);
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  window.addEventListener('scroll', kick, { passive: true });
+  window.addEventListener('resize', kick);
+  if (window.matchMedia('(hover: hover)').matches) {
+    window.addEventListener('pointermove', (e) => { tx = (e.clientX / window.innerWidth - 0.5) * 2; kick(); }, { passive: true });
+  }
+  kick();
+}
+
 document.addEventListener('DOMContentLoaded', boot);
+document.addEventListener('DOMContentLoaded', initParallax);
 document.addEventListener('DOMContentLoaded', initSpatial);
