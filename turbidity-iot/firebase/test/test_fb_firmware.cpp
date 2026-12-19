@@ -353,6 +353,12 @@ int main() {
   bad.begin(FIREBASE_DATABASE_URL, FIREBASE_API_KEY, "esp32-turbidity-01@aquaguard.example.com", "wrong-password");
   CHECK(!bad.ensureAuth() && bad.lastError().indexOf("INVALID") >= 0, "ล็อกอินไม่ผ่านพร้อมข้อความ");
   String r; CHECK(bad.get("/devices/esp32-turbidity-01/ctrl", &r) < 0, "ยังไม่ล็อกอินไม่ส่งคำขอ");
+  CHECK(bad.credentialError() && bad.retryMs() == 60000, "รหัสผิดครั้งแรก → รอ 1 นาทีก่อนลองใหม่ (ไม่ใช่ทุก 30 วินาที)");
+  {
+    const int before = sim::http_requests;
+    for (int i = 0; i < 20; i++) bad.ensureAuth();
+    CHECK(sim::http_requests == before, "ระหว่างรอ ไม่ยิงล็อกอินซ้ำ (กัน TOO_MANY_ATTEMPTS)");
+  }
 
   std::printf("[13] Root CA สำหรับ HTTPS จริง\n");
   CHECK(std::string(FIREBASE_ROOT_CA).find("BEGIN CERTIFICATE") != std::string::npos, "มีใบรับรองราก");

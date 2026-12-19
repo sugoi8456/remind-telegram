@@ -25,14 +25,33 @@ class FirebaseRtdb {
   const String& uid() const { return uid_; }
   const String& lastError() const { return lastError_; }
 
-  // ล็อกอิน/ต่ออายุ token เมื่อจำเป็น — ล้มเหลวจะรอ 30 วินาทีก่อนลองใหม่
+  // ล็อกอิน/ต่ออายุ token เมื่อจำเป็น
+  //   ล้มเหลวจากเครือข่าย → ลองใหม่ทุก 30 วินาที
+  //   รหัสผ่าน/อีเมลผิด → เว้นนานขึ้นเรื่อยๆ 1, 2, 4 … สูงสุด 30 นาที (กัน Firebase ล็อก TOO_MANY_ATTEMPTS)
+  //   Firebase ล็อกแล้ว (TOO_MANY_ATTEMPTS_TRY_LATER) → รอ 30 นาที
   bool ensureAuth() {
     const uint32_t now = millis();
     if (authed() && now - tokenAt_ < tokenLifeMs_) return true;
-    if (lastTry_ && now - lastTry_ < 30000 && !authed()) return false;
+    if (lastTry_ && now - lastTry_ < retryMs_ && !authed()) return false;
     lastTry_ = now;
-    return signIn();
+    const bool ok = signIn();
+    if (ok) { retryMs_ = 30000; credFails_ = 0; }
+    else if (lastError_.startsWith("TOO_MANY_ATTEMPTS")) retryMs_ = 1800000;
+    else if (credentialError()) {
+      credFails_++;
+      retryMs_ = 60000UL << (credFails_ > 5 ? 5 : credFails_ - 1);   // 1,2,4,8,16,32 นาที
+      if (retryMs_ > 1800000) retryMs_ = 1800000;
+    } else retryMs_ = 30000;
+    if (!ok) Serial.printf("  → จะลองล็อกอินใหม่ใน %lu วินาที\n", (unsigned long)(retryMs_ / 1000));
+    return ok;
   }
+
+  bool credentialError() const {
+    return lastError_.startsWith("INVALID_LOGIN") || lastError_.startsWith("EMAIL_NOT_FOUND") ||
+           lastError_.startsWith("INVALID_PASSWORD") || lastError_.startsWith("INVALID_EMAIL") ||
+           lastError_.startsWith("USER_DISABLED");
+  }
+  uint32_t retryMs() const { return retryMs_; }
 
   // ปิดการเชื่อมต่อที่ค้างไว้ (คืนหน่วยความจำ TLS ก่อนเชื่อมต่อบริการอื่น เช่น LINE)
   void disconnect() { http_.end(); tls_.stop(); plain_.stop(); }
@@ -94,8 +113,10 @@ class FirebaseRtdb {
     else
       lastError_ = String("HTTP ") + String(code).c_str();
     Serial.printf("[firebase] sign-in failed: %s\n", lastError_.c_str());
-    if (lastError_.startsWith("INVALID_LOGIN") || lastError_.startsWith("EMAIL_NOT_FOUND") || lastError_.startsWith("INVALID_PASSWORD"))
+    if (credentialError())
       Serial.println("  → อีเมล/รหัสผ่านของบอร์ดใน secrets.h ไม่ตรงกับบัญชีใน Firebase Authentication");
+    else if (lastError_.startsWith("TOO_MANY_ATTEMPTS"))
+      Serial.println("  → Firebase ล็อกชั่วคราวเพราะล็อกอินผิดหลายครั้ง: แก้รหัสใน secrets.h แล้วรอประมาณ 30–60 นาที");
     else if (lastError_.startsWith("API key") || lastError_.indexOf("API_KEY") >= 0)
       Serial.println("  → FIREBASE_API_KEY ใน secrets.h ไม่ถูกต้อง");
     return false;
@@ -131,7 +152,7 @@ class FirebaseRtdb {
 
   String dbUrl_, apiKey_, email_, password_, token_, uid_, lastError_;
   bool secureDb_ = true;
-  uint32_t tokenAt_ = 0, lastTry_ = 0, tokenLifeMs_ = 3300000;
+  uint32_t tokenAt_ = 0, lastTry_ = 0, tokenLifeMs_ = 3300000, retryMs_ = 30000, credFails_ = 0;
   WiFiClientSecure tls_;
   WiFiClient plain_;
   HTTPClient http_;
