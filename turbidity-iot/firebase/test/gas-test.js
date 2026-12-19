@@ -114,7 +114,7 @@ const replies = () => lineLog().filter((m) => m.kind === 'reply').map((m) => m.t
   const PROPS = {
     FIREBASE_API_KEY: 'fake-api-key', FIREBASE_DB_URL: DB, DB_QUERY_EXTRA: `&ns=${NS}`, AUTH_URL: AUTH,
     HUB_EMAIL: 'apps-script@aquaguard-hub.example.com', HUB_PASSWORD: 'hub-pass-123',
-    LINE_CHANNEL_ACCESS_TOKEN: 'test-line-token', LINE_API_URL: LINE_MOCK, REGISTER_CODE: '4821',
+    LINE_CHANNEL_ACCESS_TOKEN: 'test-line-token', LINE_API_URL: LINE_MOCK, REGISTER_CODE: '4821', ADMIN_CODE: '7777',
   };
   let S = loadScript(PROPS);
   const fullTick = () => { S.props.delete('last_sync'); S.api.tick(); };   // บังคับรอบซิงก์ชีต (ปกติทุก 5 นาที)
@@ -242,6 +242,67 @@ const replies = () => lineLog().filter((m) => m.kind === 'reply').map((m) => m.t
   const out = webhook(S.api, [{ type: 'message', replyToken: 'x', source: { type: 'user', userId: U1 }, message: { type: 'sticker' } }]);
   check(out.content === '{"ok":true}', 'Webhook ตอบ 200 {"ok":true} เสมอ');
   check(/Hub ทำงานอยู่/.test(S.api.doGet().content), 'เปิด URL ด้วยเบราว์เซอร์ → แจ้งว่าทำงานอยู่');
+
+  console.log('[6b] ผู้ดูแลใน LINE: ขอรับแจ้งเตือน / อนุมัติ / ปฏิเสธ / ลบ / เปลี่ยนรหัส');
+  const U3 = 'U' + 'b'.repeat(32), U4 = 'U' + 'c'.repeat(32), U5 = 'U' + 'e'.repeat(32), U6 = 'U' + 'f'.repeat(32), G2 = 'C' + 'd'.repeat(32);
+  const mg = (p) => owner('GET', `devices/${DEV}/line_mgmt${p ? '/' + p : ''}`).json;
+  const to = (id) => owner('GET', `devices/${DEV}/ctrl/line_to/${id}`).json;
+  lineReset();
+  webhook(S.api, [msg('ขอรับแจ้งเตือน', { type: 'user', userId: U4 })]);
+  check(replies().at(-1)?.includes('ยังไม่มีผู้ดูแลใน LINE') && !mg(), 'ยังไม่มีผู้ดูแล → แจ้งให้ใช้รหัสแทน ไม่สร้างคำขอ');
+  webhook(S.api, [msg('ผู้ดูแล 1234', { type: 'user', userId: U3 })]);
+  check(replies().at(-1)?.includes('รหัสผู้ดูแลไม่ถูกต้อง') && !mg('admins'), 'รหัสผู้ดูแลผิด → ไม่ตั้ง');
+  webhook(S.api, [msg('ผู้ดูแล 7777', { type: 'group', groupId: G1, userId: U3 })]);
+  check(!mg('admins'), 'พิมพ์รหัสผู้ดูแลในกลุ่ม → ไม่ตั้ง (ใช้ได้เฉพาะแชต 1:1)');
+  webhook(S.api, [msg('ผู้ดูแล 7777', { type: 'user', userId: U3 })]);
+  check(mg(`admins/${U3}`) === 'ผู้ใช้ทดสอบ' && replies().at(-1)?.includes('คำสั่งผู้ดูแล'), 'รหัสถูก → เป็นผู้ดูแลใน LINE + แสดงคำสั่ง');
+  webhook(S.api, [msg('ขอรับแจ้งเตือน', { type: 'user', userId: U4 })]);
+  let pushes = lineLog().filter((x) => x.kind === 'push');
+  check(mg(`pending/${U4}`)?.name === 'ผู้ใช้ทดสอบ' && replies().at(-1)?.includes('ส่งคำขอถึงผู้ดูแลแล้ว'), 'ผู้ใช้ขอรับแจ้งเตือน → บันทึกคำขอ');
+  check(pushes.length === 1 && pushes[0].to === U3 && pushes[0].text.includes('อนุมัติ 1'), 'แจ้งผู้ดูแลใน LINE ทันที พร้อมคำสั่ง "อนุมัติ 1"');
+  webhook(S.api, [msg('ขอรับแจ้งเตือน', { type: 'user', userId: U4 })]);
+  check(replies().at(-1)?.includes('ส่งคำขอไว้แล้ว') && lineLog().filter((x) => x.kind === 'push').length === 1, 'ขอซ้ำ → ไม่แจ้งผู้ดูแลซ้ำ');
+  webhook(S.api, [msg('สมัคร', { type: 'group', groupId: G2, userId: U4 })]);
+  check(mg(`pending/${G2}`)?.name === 'กลุ่มฟาร์มทดสอบ', '"สมัคร" (ไม่มีรหัส) ในกลุ่ม → ส่งคำขอของกลุ่ม');
+  webhook(S.api, [msg('รายชื่อ', { type: 'group', groupId: G1, userId: U3 })]);
+  check(!replies().at(-1)?.includes('ผู้รับแจ้งเตือน'), 'คำสั่งผู้ดูแลในกลุ่ม → ไม่ตอบรายชื่อ (กันข้อมูลรั่วในกลุ่ม)');
+  webhook(S.api, [msg('รายชื่อ', { type: 'user', userId: U3 })]);
+  let lst = replies().at(-1) || '';
+  check(/ผู้รับแจ้งเตือน 1\/20/.test(lst) && lst.includes('1. กลุ่มฟาร์มทดสอบ (กลุ่ม)') && lst.includes('รออนุมัติ 2') && lst.includes('🔑 สมัครด้วยรหัส: เปิด'), '"รายชื่อ" → ผู้รับ + คำขอรออนุมัติ + สถานะรหัส');
+  webhook(S.api, [msg('อนุมัติ 1', { type: 'user', userId: U3 })]);
+  pushes = lineLog().filter((x) => x.kind === 'push');
+  check(to(U4) === 'ผู้ใช้ทดสอบ' && !mg(`pending/${U4}`), 'อนุมัติ 1 → ย้ายเป็นผู้รับแจ้งเตือน');
+  check(pushes.at(-1)?.to === U4 && pushes.at(-1).text.includes('ผู้ดูแลอนุมัติแล้ว'), 'แจ้งผู้ขอว่าได้รับอนุมัติ');
+  webhook(S.api, [msg('ปฏิเสธ 1', { type: 'user', userId: U3 })]);
+  check(!mg(`pending/${G2}`) && to(G2) === null && replies().at(-1)?.includes('ปฏิเสธคำขอของ กลุ่มฟาร์มทดสอบ'), 'ปฏิเสธ 1 → ลบคำขอ ไม่เพิ่มเป็นผู้รับ');
+  webhook(S.api, [msg('ลบ 9', { type: 'user', userId: U3 })]);
+  check(replies().at(-1)?.includes('ไม่พบลำดับที่ 9'), 'ลบเลขที่ไม่มี → แจ้ง ไม่ลบอะไร');
+  webhook(S.api, [msg('รายชื่อ', { type: 'user', userId: U3 })]);
+  const n4 = /(\d+)\. ผู้ใช้ทดสอบ/.exec(replies().at(-1) || '')?.[1];
+  webhook(S.api, [msg('ลบ ' + n4, { type: 'user', userId: U3 })]);
+  check(to(U4) === null && to(G1) === 'กลุ่มฟาร์มทดสอบ' && replies().at(-1)?.includes('นำ ผู้ใช้ทดสอบ ออก'), 'ลบ <เลข> → นำผู้รับรายนั้นออก รายอื่นอยู่ครบ');
+  webhook(S.api, [msg('ลบ 1', { type: 'user', userId: U5 })]);
+  check(to(G1) === 'กลุ่มฟาร์มทดสอบ' && replies().at(-1)?.includes('คำสั่งที่ใช้ได้'), 'คนที่ไม่ใช่ผู้ดูแลพิมพ์ "ลบ 1" → ไม่มีผล');
+  webhook(S.api, [msg('รหัสสมัคร 12', { type: 'user', userId: U3 })]);
+  check(replies().at(-1)?.includes('4–20 ตัว') && S.props.get('REGISTER_CODE') === '4821', 'รหัสสั้นเกิน → ไม่เปลี่ยน');
+  webhook(S.api, [msg('รหัสสมัคร 9999', { type: 'user', userId: U3 })]);
+  webhook(S.api, [msg('สมัคร 4821', { type: 'user', userId: U5 })]);
+  check(to(U5) === null && replies().at(-1)?.includes('รหัสไม่ถูกต้อง'), 'เปลี่ยนรหัสสมัคร → รหัสเก่าใช้ไม่ได้');
+  webhook(S.api, [msg('สมัคร 9999', { type: 'user', userId: U5 })]);
+  check(to(U5) === 'ผู้ใช้ทดสอบ', 'รหัสใหม่ใช้ได้');
+  webhook(S.api, [msg('ยกเลิก', { type: 'user', userId: U5 })]);
+  webhook(S.api, [msg('รหัสสมัคร ปิด', { type: 'user', userId: U3 })]);
+  webhook(S.api, [msg('สมัคร 9999', { type: 'user', userId: U6 })]);
+  check(to(U6) === null && replies().at(-1)?.includes('ยังไม่เปิดการสมัครด้วยรหัส'), 'รหัสสมัคร ปิด → สมัครด้วยรหัสไม่ได้ (ยังขออนุมัติได้)');
+  fullTick();
+  check(owner('GET', `devices/${DEV}/hub`).json.register === false, 'หน้าเว็บเห็นว่าปิดการสมัครด้วยรหัส');
+  webhook(S.api, [msg('สถานะ', { type: 'user', userId: U3 })]);
+  check(/วาล์ว:/.test(replies().at(-1)), 'ผู้ดูแลดู "สถานะ" ได้แม้ไม่ได้รับแจ้งเตือน');
+  check([401, 403].includes(asUser(stranger.idToken, 'PUT', `devices/${DEV}/line_mgmt/admins/${U5}`, 'x')), 'ผู้ใช้ทั่วไปตั้งผู้ดูแล LINE เองไม่ได้');
+  check([401, 403].includes(asUser(hubAcc.idToken, 'PUT', `devices/${DEV}/line_mgmt/admins/not-an-id`, 'x')), 'ID ผิดรูปแบบ → กฎฐานข้อมูลปฏิเสธ');
+  webhook(S.api, [msg('ออกจากผู้ดูแล', { type: 'user', userId: U3 })]);
+  check(!mg('admins'), '"ออกจากผู้ดูแล" → ลบตัวเอง');
+  S.props.set('REGISTER_CODE', '4821');
 
   console.log('[7] testLine() + ไม่ใส่ token / รหัสสมัคร');
   lineReset();

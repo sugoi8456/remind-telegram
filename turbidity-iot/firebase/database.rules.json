@@ -105,6 +105,22 @@
         "hub": {
           ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true)",
           ".validate": "newData.hasChildren(['ts'])"
+        },
+        "line_mgmt": {
+          ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true)",
+          "admins": {
+            "$id": {
+              ".validate": "$id.matches(/^U[0-9a-f]{32}$/) && newData.isString() && newData.val().length <= 40"
+            }
+          },
+          "pending": {
+            "$id": {
+              ".validate": "$id.matches(/^[UCR][0-9a-f]{32}$/) && newData.hasChildren(['name', 'ts']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('ts').isNumber()"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }

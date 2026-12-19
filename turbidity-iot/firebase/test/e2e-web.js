@@ -172,6 +172,19 @@ async function waitFor(fn, ms, every = 200) {
   check(await page.locator('input[name=alert_on_close]').isChecked() === false, 'เปิดตั้งค่าอีกครั้ง → ค่าที่บันทึกยังอยู่');
   await page.locator('#recipList button').first().click();
   check(await waitFor(() => page.locator('#recipList').textContent().then((x) => x.includes('broadcast')), 6000), 'ลบผู้รับ → กลับเป็นส่งถึงเพื่อนทุกคน');
+  // คำขอจากแชต LINE ("ขอรับแจ้งเตือน") + ผู้ดูแลใน LINE → จัดการจากหน้าเว็บได้
+  const U2 = 'U' + 'c'.repeat(32), U3 = 'U' + 'b'.repeat(32);
+  await owner('PUT', '/devices/esp32-turbidity-01/line_mgmt', { pending: { [U2]: { name: 'สมหญิง', ts: Date.now() } }, admins: { [U3]: 'หัวหน้าฟาร์ม' } });
+  check(await waitFor(() => page.locator('#fbMgmt').textContent().then((x) => x.includes('รออนุมัติ (1)') && x.includes('สมหญิง') && x.includes('หัวหน้าฟาร์ม')), 6000), 'แสดงคำขอรออนุมัติ + ผู้ดูแลในแชต LINE');
+  await page.locator('#fbMgmt').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(OUT, 'm6-line-requests.png') });
+  await page.locator(`#fbMgmt li[data-id="${U2}"] button.ok`).click();
+  check(await waitFor(() => page.locator('#recipList').textContent().then((x) => x.includes('สมหญิง')), 6000), 'กดอนุมัติ → เป็นผู้รับแจ้งเตือน');
+  check(await waitFor(async () => !(await owner('GET', '/devices/esp32-turbidity-01/line_mgmt/pending')).json, 6000), 'คำขอถูกลบหลังอนุมัติ');
+  await page.locator(`#fbMgmt li[data-id="${U3}"] button`).click();
+  check(await waitFor(async () => !(await owner('GET', '/devices/esp32-turbidity-01/line_mgmt/admins')).json, 6000), 'ถอนสิทธิ์ผู้ดูแลใน LINE จากหน้าเว็บ');
+  await page.locator('#recipList button').first().click();
+  check(await waitFor(() => page.locator('#recipList').textContent().then((x) => x.includes('broadcast')), 6000), 'ลบผู้รับที่อนุมัติ → กลับเป็น broadcast');
   await page.keyboard.press('Escape');
 
   console.log('[7c] สถานะ Apps Script Hub (Google Sheets / เฝ้าบอร์ด)');

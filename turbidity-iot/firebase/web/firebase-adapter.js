@@ -39,7 +39,13 @@
   .fb-addrecip{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0}
   .fb-addrecip input{font:inherit;font-size:15px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;min-width:0}
   .fb-addrecip button{justify-self:start}
-  .fb-linestat{margin:4px 0 8px}`;
+  .fb-linestat{margin:4px 0 8px}
+  .fb-mgmt h4{margin:14px 0 6px;font-size:14px;font-weight:600}
+  .fb-mgmt ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .fb-mgmt li{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
+  .fb-mgmt li span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+  .fb-mgmt li button{flex:none;font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;cursor:pointer}
+  .fb-mgmt li button.ok{background:rgba(52,199,89,.25);border-color:rgba(52,199,89,.5)}`;
 
   function el(tag, attrs = {}, ...kids) {
     const e = document.createElement(tag);
@@ -112,6 +118,7 @@
       };
       list.before(el('p', { class: 'muted small fb-linestat', id: 'fbLineStat' }, ''));
       list.after(el('div', { class: 'fb-addrecip' }, idIn, nameIn, add),
+        el('div', { class: 'fb-mgmt', id: 'fbMgmt' }),
         el('p', { class: 'muted small' }, 'User ID ของตัวเอง: LINE Developers → channel ของ OA → Basic settings → Your user ID · ' +
           'ข้อความส่งจากบอร์ดโดยตรง (Channel access token อยู่ใน secrets.h ของบอร์ด ไม่อยู่บนเว็บ)'));
     }
@@ -157,7 +164,7 @@
 
   async function onUser(user) {
     unsub.forEach((u) => u()); unsub = [];
-    S.user = user; S.isAdmin = false; S.status = null; S.ctrl = null; S.hub = null; S.events = []; S.daily = {}; S.live = [];
+    S.user = user; S.isAdmin = false; S.status = null; S.ctrl = null; S.hub = null; S.mgmt = {}; S.events = []; S.daily = {}; S.live = [];
     const who = document.getElementById('fbUser');
     if (!user) {
       if (who) who.hidden = true;
@@ -204,6 +211,7 @@
     sub(ref(fb.db, path('ctrl')), 'ctrl', (s) => { S.ctrl = s.val(); });
     sub(ref(fb.db, path('daily')), 'daily', (s) => { S.daily = s.val() || {}; });
     unsub.push(onValue(ref(fb.db, path('hub')), (s) => { S.hub = s.val(); }, () => {}));
+    unsub.push(onValue(ref(fb.db, path('line_mgmt')), (s) => { S.mgmt = s.val() || {}; renderMgmt(); }, () => {}));
     sub(query(ref(fb.db, path('events')), orderByChild('ts'), limitToLast(60)), 'events', (s) => {
       const rows = []; s.forEach((c) => { rows.push({ id: c.key, ...c.val() }); });
       S.events = rows.sort((a, b) => b.ts - a.ts);
@@ -437,6 +445,47 @@
     await withTimeout(remove(ref(fb.db, path(`ctrl/line_to/${id}`))), 10000, 'ลบไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
     return { ok: true };
   }
+  // คำขอรออนุมัติ + ผู้ดูแลใน LINE (Apps Script บันทึกไว้ใน line_mgmt เมื่อมีคนพิมพ์ "ขอรับแจ้งเตือน" / "ผู้ดูแล <รหัส>")
+  function renderMgmt() {
+    const box = document.getElementById('fbMgmt');
+    if (!box) return;
+    const m = S.mgmt || {}, pend = m.pending || {}, adm = m.admins || {};
+    const kind = (id) => (id[0] === 'U' ? 'ผู้ใช้' : 'กลุ่ม');
+    const act = (label, cls, fn) => el('button', { type: 'button', class: cls || '', onclick: async () => {
+      try { await fn(); window.loadRecipients?.(); } catch (x) { window.toast?.(x.message); } } }, label);
+    const kids = [];
+    const pIds = Object.keys(pend).sort((a, b) => (pend[a].ts || 0) - (pend[b].ts || 0));
+    if (pIds.length) {
+      kids.push(el('h4', {}, `คำขอรับแจ้งเตือนที่รออนุมัติ (${pIds.length})`), el('ul', {}, ...pIds.map((id) => el('li', { 'data-id': id },
+        el('span', {}, `${pend[id].name || '-'} · ${kind(id)}`),
+        act('อนุมัติ', 'ok', () => approveRequest(id)),
+        act('ปฏิเสธ', '', () => mgmtRemove(`line_mgmt/pending/${id}`, 'ปฏิเสธคำขอแล้ว'))))));
+    }
+    const aIds = Object.keys(adm);
+    if (aIds.length) {
+      kids.push(el('h4', {}, `ผู้ดูแลในแชต LINE (${aIds.length})`), el('ul', {}, ...aIds.map((id) => el('li', { 'data-id': id },
+        el('span', {}, adm[id] || '-'),
+        act('ถอนสิทธิ์', '', () => mgmtRemove(`line_mgmt/admins/${id}`, 'ถอนสิทธิ์ผู้ดูแลแล้ว'))))));
+    }
+    box.replaceChildren(...kids);
+  }
+  async function approveRequest(id) {
+    needAdmin();
+    const p = ((S.mgmt || {}).pending || {})[id];
+    if (!p || !LINE_ID.test(id)) throw new Error('ไม่พบคำขอ');
+    if (recipients().length >= 20) throw new Error('ผู้รับครบ 20 รายแล้ว — ลบผู้รับบางรายก่อน');
+    const { ref, update } = fb.m;
+    await withTimeout(update(ref(fb.db, `devices/${DEV}`), { [`ctrl/line_to/${id}`]: String(p.name || 'ผู้ใช้').slice(0, 40), [`line_mgmt/pending/${id}`]: null }),
+      10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
+    window.toast?.(`อนุมัติ ${p.name || ''} แล้ว`);
+  }
+  async function mgmtRemove(p, msg) {
+    needAdmin();
+    const { ref, remove } = fb.m;
+    await withTimeout(remove(ref(fb.db, path(p))), 10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
+    window.toast?.(msg);
+  }
+
   async function lineTest() {
     needAdmin();
     if (!status().online) { const e = new Error('บอร์ดออฟไลน์ — ทดสอบได้เมื่อบอร์ดออนไลน์ (บอร์ดเป็นผู้ส่ง LINE)'); e.status = 409; throw e; }

@@ -11,7 +11,10 @@
  *      และรายงานสถานะของตัวเองขึ้น Firebase (devices/<id>/hub) ให้หน้าเว็บแสดง
  *  และเป็น Webhook ของ LINE OA (Deploy เป็น Web app)
  *   - ผู้ใช้พิมพ์ "สมัคร <รหัส>" → เพิ่มเป็นผู้รับแจ้งเตือน (บันทึกใน ctrl/line_to ของ Firebase)
+ *   - "ขอรับแจ้งเตือน" → ส่งคำขอให้ผู้ดูแลใน LINE อนุมัติ (ไม่ต้องรู้รหัส)
  *   - "ยกเลิก" → เลิกรับ · "สถานะ" → ตอบค่าปัจจุบัน
+ *   - ผู้ดูแลใน LINE ("ผู้ดูแล <ADMIN_CODE>" ในแชต 1:1): "รายชื่อ", "ลบ <เลข>", "อนุมัติ <เลข>",
+ *     "ปฏิเสธ <เลข>", "รหัสสมัคร <ใหม่>|ปิด", "คำสั่ง" — ข้อมูลอยู่ใน devices/<id>/line_mgmt
  *  การควบคุมวาล์วไม่ผ่านสคริปต์นี้ — Apps Script หยุดทำงาน วาล์ว/เว็บ/แจ้งเตือนจากบอร์ดยังทำงานปกติ
  * =====================================================================
  */
@@ -27,6 +30,9 @@ const CONFIG = {
   LINE_CHANNEL_ACCESS_TOKEN: '',
   // รหัสสมัครรับแจ้งเตือนผ่านแชต LINE เช่น '4821' (ว่าง = ปิดการสมัครผ่าน LINE)
   REGISTER_CODE: '',
+  // รหัสสำหรับตั้งตัวเองเป็น "ผู้ดูแลใน LINE" (พิมพ์  ผู้ดูแล <รหัส>  ในแชต 1:1 กับ OA) — ว่าง = ปิด
+  //   ผู้ดูแลจัดการผู้รับได้จากแชต LINE: ดูรายชื่อ ลบ อนุมัติคำขอ เปลี่ยนรหัสสมัคร
+  ADMIN_CODE: '',
   // ไม่ส่งสถานะเกินกี่นาทีจึงแจ้ง "ขาดการเชื่อมต่อ"
   OFFLINE_ALERT_MIN: 3,
   // ---- ปกติไม่ต้องแก้ (ใช้ตอนทดสอบ) ----
@@ -75,7 +81,7 @@ function tick() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return;
   const props = PropertiesService.getScriptProperties();
-  const hub = { ok: true, sheet_url: SpreadsheetApp.getActiveSpreadsheet().getUrl(), line: lineOn_(), register: !!cfg_('REGISTER_CODE') };
+  const hub = { ok: true, sheet_url: SpreadsheetApp.getActiveSpreadsheet().getUrl(), line: lineOn_(), register: !!registerCode_() };
   let write = false;
   try {
     const st = fb_('GET', dev_('status')).json;
@@ -207,7 +213,7 @@ function handleLineEvent_(ev) {
   const isGroup = !!(src.groupId || src.roomId);
   if (!id || !ev.replyToken) return;
   if (ev.type === 'follow' || ev.type === 'join') {
-    reply_(ev.replyToken, 'สวัสดีครับ นี่คือระบบแจ้งเตือน AquaGuard\nพิมพ์  สมัคร <รหัส>  เพื่อรับแจ้งเตือน (ขอรหัสจากผู้ดูแล)\nพิมพ์  สถานะ  เพื่อดูค่าปัจจุบัน');
+    reply_(ev.replyToken, 'สวัสดีครับ นี่คือระบบแจ้งเตือน AquaGuard\nพิมพ์  สมัคร <รหัส>  เพื่อรับแจ้งเตือน (ขอรหัสจากผู้ดูแล)\nหรือพิมพ์  ขอรับแจ้งเตือน  ให้ผู้ดูแลอนุมัติ\nพิมพ์  สถานะ  เพื่อดูค่าปัจจุบัน');
     return;
   }
   if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text') return;
@@ -215,16 +221,18 @@ function handleLineEvent_(ev) {
   const ctrl = fb_('GET', dev_('ctrl')).json || {};
   const registered = !!(ctrl.line_to && ctrl.line_to[id]);
   let m;
+  if (handleAdmin_(ev, src, text, ctrl)) return;
 
   if ((m = /^(?:สมัคร|register)\s*(\S*)$/i.exec(text))) {
-    const code = String(cfg_('REGISTER_CODE') || '');
-    if (!code) return reply_(ev.replyToken, 'ผู้ดูแลยังไม่เปิดการสมัครผ่าน LINE — ติดต่อผู้ดูแลระบบ');
-    const cache = CacheService.getScriptCache(), badKey = 'bad_' + id, bad = Number(cache.get(badKey) || 0);
+    if (!m[1]) return requestAccess_(ev, src, id, isGroup, registered);   // "สมัคร" เฉยๆ = ขอให้ผู้ดูแลอนุมัติ
+    const code = registerCode_();
+    if (!code) return reply_(ev.replyToken, 'ผู้ดูแลยังไม่เปิดการสมัครด้วยรหัส — พิมพ์  ขอรับแจ้งเตือน  เพื่อส่งคำขอให้ผู้ดูแลอนุมัติ');
+    const bad = badTry_(id);
     if (bad >= 5) return reply_(ev.replyToken, 'ใส่รหัสผิดหลายครั้ง กรุณาลองใหม่ในอีก 1 ชั่วโมง');
-    if (m[1] !== code) { cache.put(badKey, String(bad + 1), 3600); return reply_(ev.replyToken, 'รหัสไม่ถูกต้อง — พิมพ์  สมัคร <รหัส>  (ขอรหัสจากผู้ดูแล)'); }
-    if (!registered && Object.keys(ctrl.line_to || {}).length >= 20) return reply_(ev.replyToken, 'ผู้รับแจ้งเตือนครบ 20 รายแล้ว — ติดต่อผู้ดูแลระบบ');
+    if (m[1] !== code) { badTry_(id, 1); return reply_(ev.replyToken, 'รหัสไม่ถูกต้อง — พิมพ์  สมัคร <รหัส>  (ขอรหัสจากผู้ดูแล)'); }
+    if (!registered && Object.keys(ctrl.line_to || {}).length >= MAX_RECIP) return reply_(ev.replyToken, `ผู้รับแจ้งเตือนครบ ${MAX_RECIP} รายแล้ว — ติดต่อผู้ดูแลระบบ`);
     const name = (displayName_(src) || (isGroup ? 'กลุ่ม LINE' : 'ผู้ใช้ LINE')).slice(0, 40);
-    fb_('PUT', dev_('ctrl/line_to/' + id), name);
+    fb_('PATCH', devRoot_(), { [`ctrl/line_to/${id}`]: name, [`line_mgmt/pending/${id}`]: null });
     return reply_(ev.replyToken, `✅ ลงทะเบียนรับแจ้งเตือน AquaGuard แล้ว (${name})\nพิมพ์  ยกเลิก  เพื่อหยุดรับ · พิมพ์  สถานะ  เพื่อดูค่าปัจจุบัน`);
   }
   if (/^(ยกเลิก|unsubscribe)$/i.test(text)) {
@@ -233,7 +241,7 @@ function handleLineEvent_(ev) {
     return reply_(ev.replyToken, 'ยกเลิกการรับแจ้งเตือนแล้ว');
   }
   if (/^(สถานะ|status)$/i.test(text)) {
-    if (!registered) return reply_(ev.replyToken, 'ดูสถานะได้หลังสมัครรับแจ้งเตือน — พิมพ์  สมัคร <รหัส>');
+    if (!registered && !(src.userId && !isGroup && mgmt_().admins[src.userId])) return reply_(ev.replyToken, 'ดูสถานะได้หลังสมัครรับแจ้งเตือน — พิมพ์  สมัคร <รหัส>');
     const st = fb_('GET', dev_('status')).json || {};
     const online = st.ts && Date.now() - st.ts < 60000;
     return reply_(ev.replyToken, `📟 AquaGuard (${cfg_('DEVICE_ID')})\n` +
@@ -241,11 +249,152 @@ function handleLineEvent_(ev) {
       `ความขุ่น: ${st.sensor_fault ? 'เซ็นเซอร์ผิดปกติ' : st.ntu + ' NTU'} (มาตรฐาน ${st.threshold_ntu ?? ctrl.threshold_ntu} NTU)\n` +
       `วาล์ว: ${st.valve ? 'เปิด' : 'ปิด'} · โหมด: ${{ auto: 'อัตโนมัติ', open: 'บังคับเปิด', close: 'บังคับปิด' }[st.mode] || st.mode || '-'}`);
   }
-  if (!isGroup) reply_(ev.replyToken, 'คำสั่งที่ใช้ได้:\n• สมัคร <รหัส> — รับแจ้งเตือน\n• สถานะ — ดูค่าปัจจุบัน\n• ยกเลิก — หยุดรับแจ้งเตือน');
+  if (/^(ขอรับแจ้งเตือน|ขอสมัคร|request)$/i.test(text)) return requestAccess_(ev, src, id, isGroup, registered);
+  if (!isGroup) reply_(ev.replyToken, 'คำสั่งที่ใช้ได้:\n• สมัคร <รหัส> — รับแจ้งเตือน\n• ขอรับแจ้งเตือน — ส่งคำขอให้ผู้ดูแลอนุมัติ\n• สถานะ — ดูค่าปัจจุบัน\n• ยกเลิก — หยุดรับแจ้งเตือน');
+}
+
+// ------------------------------------------------------------------ จัดการผู้รับผ่านแชต LINE
+const MAX_RECIP = 20, MAX_PENDING = 20, MAX_LINE_ADMINS = 5;
+const ADMIN_HELP = 'คำสั่งผู้ดูแล (พิมพ์ในแชตนี้):\n' +
+  '• รายชื่อ — ดูผู้รับแจ้งเตือน + คำขอที่รออนุมัติ\n' +
+  '• อนุมัติ <เลข> / อนุมัติทั้งหมด — รับคำขอ\n' +
+  '• ปฏิเสธ <เลข> — ไม่รับคำขอ\n' +
+  '• ลบ <เลข> — นำผู้รับออก (เลขจาก "รายชื่อ")\n' +
+  '• รหัสสมัคร <รหัสใหม่> / รหัสสมัคร ปิด — เปลี่ยนหรือปิดการสมัครด้วยรหัส\n' +
+  '• ออกจากผู้ดูแล — เลิกเป็นผู้ดูแลใน LINE\n' +
+  '• สถานะ — ดูค่าปัจจุบัน';
+
+// รหัสสมัคร: Script Properties "REGISTER_CODE" (ผู้ดูแลเปลี่ยนจากแชตได้) — 'off' = ปิด
+function registerCode_() {
+  const v = String(cfg_('REGISTER_CODE') || '');
+  return v === 'off' ? '' : v;
+}
+
+// นับการเดารหัสผิด (รหัสสมัคร/รหัสผู้ดูแล) — 5 ครั้งต่อชั่วโมง
+function badTry_(id, add) {
+  const cache = CacheService.getScriptCache(), k = 'bad_' + id, n = Number(cache.get(k) || 0) + (add || 0);
+  if (add) cache.put(k, String(n), 3600);
+  return n;
+}
+
+function mgmt_() {
+  const m = fb_('GET', dev_('line_mgmt')).json || {};
+  return { admins: m.admins || {}, pending: m.pending || {} };
+}
+
+// เรียงตามชื่อแล้วตาม ID ให้เลขลำดับคงที่ระหว่าง "รายชื่อ" กับ "ลบ <เลข>"
+function recipList_(ctrl) {
+  return Object.keys((ctrl && ctrl.line_to) || {}).map((id) => ({ id, name: ctrl.line_to[id] }))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)) || (a.id < b.id ? -1 : 1));
+}
+function pendingList_(pending) {
+  return Object.keys(pending || {}).map((id) => ({ id, name: pending[id].name, ts: pending[id].ts || 0 }))
+    .sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
+}
+function kind_(id) { return id[0] === 'U' ? 'ผู้ใช้' : 'กลุ่ม'; }
+
+function push_(to, text) {
+  if (!lineOn_()) return false;
+  return line_('post', '/v2/bot/message/push', { to, messages: [{ type: 'text', text: text.slice(0, 4900) }] }).code === 200;
+}
+
+function requestAccess_(ev, src, id, isGroup, registered) {
+  if (registered) return reply_(ev.replyToken, 'รับแจ้งเตือนอยู่แล้ว — พิมพ์  ยกเลิก  เพื่อหยุดรับ');
+  const mg = mgmt_(), admins = Object.keys(mg.admins);
+  if (!admins.length) return reply_(ev.replyToken, 'ยังไม่มีผู้ดูแลใน LINE ที่อนุมัติคำขอได้ — ขอรหัสจากผู้ดูแลแล้วพิมพ์  สมัคร <รหัส>');
+  if (mg.pending[id]) return reply_(ev.replyToken, 'ส่งคำขอไว้แล้ว กรุณารอผู้ดูแลอนุมัติ');
+  if (Object.keys(mg.pending).length >= MAX_PENDING) return reply_(ev.replyToken, 'มีคำขอรออนุมัติจำนวนมาก กรุณาลองใหม่ภายหลัง');
+  const name = (displayName_(src) || (isGroup ? 'กลุ่ม LINE' : 'ผู้ใช้ LINE')).slice(0, 40);
+  fb_('PUT', dev_('line_mgmt/pending/' + id), { name, ts: Date.now() });
+  const n = pendingList_(Object.assign({}, mg.pending, { [id]: { name, ts: Date.now() } })).findIndex((p) => p.id === id) + 1;
+  admins.forEach((a) => push_(a, `📝 คำขอรับแจ้งเตือนใหม่: ${name} (${kind_(id)})\nพิมพ์  อนุมัติ ${n}  หรือ  ปฏิเสธ ${n}`));
+  reply_(ev.replyToken, 'ส่งคำขอถึงผู้ดูแลแล้ว — จะได้รับข้อความเมื่อได้รับอนุมัติ');
+}
+
+// คำสั่งผู้ดูแล (แชต 1:1 เท่านั้น) — คืนค่า true ถ้าจัดการข้อความนี้แล้ว
+function handleAdmin_(ev, src, text, ctrl) {
+  const uid = src.userId;
+  if (!uid || src.groupId || src.roomId) return false;
+  let m;
+  if ((m = /^(?:ผู้ดูแล|admin)\s+(\S+)$/i.exec(text))) {
+    const code = String(cfg_('ADMIN_CODE') || '');
+    if (!code) { reply_(ev.replyToken, 'ยังไม่ได้ตั้งรหัสผู้ดูแล (ADMIN_CODE) ใน Apps Script'); return true; }
+    if (badTry_(uid) >= 5) { reply_(ev.replyToken, 'ใส่รหัสผิดหลายครั้ง กรุณาลองใหม่ในอีก 1 ชั่วโมง'); return true; }
+    if (m[1] !== code) { badTry_(uid, 1); reply_(ev.replyToken, 'รหัสผู้ดูแลไม่ถูกต้อง'); return true; }
+    const mg = mgmt_();
+    if (!mg.admins[uid] && Object.keys(mg.admins).length >= MAX_LINE_ADMINS) { reply_(ev.replyToken, `ผู้ดูแลใน LINE ครบ ${MAX_LINE_ADMINS} คนแล้ว — ให้ผู้ดูแลเดิมพิมพ์  ออกจากผู้ดูแล  หรือลบจากหน้าเว็บ`); return true; }
+    const name = (displayName_(src) || 'ผู้ดูแล').slice(0, 40);
+    fb_('PUT', dev_('line_mgmt/admins/' + uid), name);
+    reply_(ev.replyToken, `✅ ตั้ง ${name} เป็นผู้ดูแลใน LINE แล้ว\n\n${ADMIN_HELP}`);
+    return true;
+  }
+  const mg = mgmt_();
+  if (!mg.admins[uid]) return false;
+  const recips = recipList_(ctrl), pend = pendingList_(mg.pending);
+  const pick = (list, n) => (n >= 1 && n <= list.length ? list[n - 1] : null);
+
+  if (/^(คำสั่ง|ช่วยเหลือ|help|เมนู)$/i.test(text)) { reply_(ev.replyToken, ADMIN_HELP); return true; }
+  if (/^(รายชื่อ|list)$/i.test(text)) {
+    const lines = [`👥 ผู้รับแจ้งเตือน ${recips.length}/${MAX_RECIP}`];
+    if (!recips.length) lines.push('(ยังไม่มี → บอร์ดส่งถึงทุกคนที่เพิ่มเพื่อน OA)');
+    recips.forEach((r, i) => lines.push(`${i + 1}. ${r.name} (${kind_(r.id)})`));
+    if (pend.length) { lines.push('', `📝 รออนุมัติ ${pend.length}`); pend.forEach((p, i) => lines.push(`${i + 1}. ${p.name} (${kind_(p.id)})`)); }
+    lines.push('', `🛡️ ผู้ดูแลใน LINE: ${Object.keys(mg.admins).map((a) => mg.admins[a]).join(', ')}`);
+    const code = registerCode_();
+    lines.push(`🔑 สมัครด้วยรหัส: ${code ? 'เปิด' : 'ปิด'}`);
+    lines.push('', 'ลบ <เลข> · อนุมัติ <เลข> · ปฏิเสธ <เลข>');
+    reply_(ev.replyToken, lines.join('\n'));
+    return true;
+  }
+  if ((m = /^(?:ลบ|remove)\s*(\d+)$/i.exec(text))) {
+    const r = pick(recips, Number(m[1]));
+    if (!r) { reply_(ev.replyToken, `ไม่พบลำดับที่ ${m[1]} — พิมพ์  รายชื่อ  เพื่อดูเลขล่าสุด`); return true; }
+    fb_('DELETE', dev_('ctrl/line_to/' + r.id));
+    reply_(ev.replyToken, `🗑️ นำ ${r.name} ออกจากผู้รับแจ้งเตือนแล้ว (เหลือ ${recips.length - 1} ราย)`);
+    return true;
+  }
+  if ((m = /^(?:อนุมัติ|approve)\s*(\d+|ทั้งหมด|all)$/i.exec(text))) {
+    const sel = /^(ทั้งหมด|all)$/i.test(m[1]) ? pend : [pick(pend, Number(m[1]))].filter(Boolean);
+    if (!sel.length) { reply_(ev.replyToken, pend.length ? `ไม่พบคำขอลำดับที่ ${m[1]} — พิมพ์  รายชื่อ` : 'ไม่มีคำขอที่รออนุมัติ'); return true; }
+    const room = MAX_RECIP - recips.length;
+    if (room <= 0) { reply_(ev.replyToken, `ผู้รับครบ ${MAX_RECIP} รายแล้ว — ลบผู้รับบางรายก่อน`); return true; }
+    const ok = sel.slice(0, room), patch = {};
+    ok.forEach((p) => { patch[`ctrl/line_to/${p.id}`] = p.name; patch[`line_mgmt/pending/${p.id}`] = null; });
+    fb_('PATCH', devRoot_(), patch);
+    ok.forEach((p) => push_(p.id, '✅ ผู้ดูแลอนุมัติแล้ว — เริ่มรับแจ้งเตือน AquaGuard\nพิมพ์  สถานะ  เพื่อดูค่าปัจจุบัน · ยกเลิก  เพื่อหยุดรับ'));
+    reply_(ev.replyToken, `✅ อนุมัติ ${ok.map((p) => p.name).join(', ')}` + (sel.length > ok.length ? `\n(อีก ${sel.length - ok.length} รายยังไม่ได้เพิ่ม เพราะผู้รับครบ ${MAX_RECIP})` : ''));
+    return true;
+  }
+  if ((m = /^(?:ปฏิเสธ|reject)\s*(\d+)$/i.exec(text))) {
+    const p = pick(pend, Number(m[1]));
+    if (!p) { reply_(ev.replyToken, `ไม่พบคำขอลำดับที่ ${m[1]} — พิมพ์  รายชื่อ`); return true; }
+    fb_('DELETE', dev_('line_mgmt/pending/' + p.id));
+    reply_(ev.replyToken, `ปฏิเสธคำขอของ ${p.name} แล้ว`);
+    return true;
+  }
+  if ((m = /^รหัสสมัคร\s+(\S+)$/.exec(text))) {
+    if (/^(ปิด|off)$/i.test(m[1])) {
+      PropertiesService.getScriptProperties().setProperty('REGISTER_CODE', 'off');
+      reply_(ev.replyToken, '🔒 ปิดการสมัครด้วยรหัสแล้ว (ผู้ใช้ยังส่ง "ขอรับแจ้งเตือน" ให้อนุมัติได้)');
+    } else if (!/^[0-9A-Za-z]{4,20}$/.test(m[1])) {
+      reply_(ev.replyToken, 'รหัสต้องเป็นตัวเลข/อังกฤษ 4–20 ตัว');
+    } else {
+      PropertiesService.getScriptProperties().setProperty('REGISTER_CODE', m[1]);
+      reply_(ev.replyToken, `🔑 เปลี่ยนรหัสสมัครเป็น ${m[1]} แล้ว — ผู้รับพิมพ์  สมัคร ${m[1]}`);
+    }
+    return true;
+  }
+  if (/^ออกจากผู้ดูแล$/.test(text)) {
+    fb_('DELETE', dev_('line_mgmt/admins/' + uid));
+    reply_(ev.replyToken, 'เลิกเป็นผู้ดูแลใน LINE แล้ว');
+    return true;
+  }
+  return false;
 }
 
 // ------------------------------------------------------------------ Firebase REST
 function dev_(p) { return `devices/${cfg_('DEVICE_ID')}/${p}`; }
+function devRoot_() { return `devices/${cfg_('DEVICE_ID')}`; }
 
 function fbToken_(force) {
   const cache = CacheService.getScriptCache();
