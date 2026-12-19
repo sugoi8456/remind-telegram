@@ -60,6 +60,10 @@ struct Snapshot {
   float    peakNtu;          // ความขุ่นสูงสุดระหว่างวาล์วเปิดรอบนี้
 };
 
+// วันเวลาตามเวลาไทย (ประกาศไว้ด้านบน — Arduino IDE สร้าง prototype ของฟังก์ชันไว้ก่อนฟังก์ชันแรก
+// ถ้า struct อยู่ใต้ลงไปจะเกิด error: 'Civil' does not name a type)
+struct Civil { int y; unsigned m, d, hh, mm; };
+
 struct Event {
   uint32_t seq;
   uint32_t atMs;             // millis() ตอนเกิดเหตุ → แปลงเป็นเวลาจริงด้วยเวลาจากเซิร์ฟเวอร์ Firebase
@@ -208,8 +212,6 @@ static bool    gTimeKnown = false;
 static int64_t gEpochOffsetMs = 0;                  // epoch_ms = millis() + offset
 
 int64_t epochMs(uint32_t atMs) { return (int64_t)atMs + gEpochOffsetMs; }
-
-struct Civil { int y; unsigned m, d, hh, mm; };
 
 // epoch ms → วันเวลาตามเวลาไทย
 Civil civil(int64_t ms) {

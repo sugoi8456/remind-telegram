@@ -36,6 +36,10 @@ FLAGS="-std=c++17 -Wall -Wextra -Werror -pthread -I$HERE/stubs -I$FB/../firmware
 echo "== คอมไพล์เฟิร์มแวร์ Firebase ($CXX) =="
 $CXX $FLAGS "$HERE/test_fb_firmware.cpp" -o fbt
 $CXX $FLAGS "$HERE/device_sim.cpp" -o devsim
+echo "== ตรวจแบบ Arduino IDE (สร้าง prototype ก่อนฟังก์ชันแรก) =="
+python3 "$HERE/arduino_prototypes.py" "$FB/firmware/aquaguard_firebase/aquaguard_firebase.ino" "$WORK/ino_proto.cpp"
+sed "s#../firmware/aquaguard_firebase/aquaguard_firebase.ino#$WORK/ino_proto.cpp#" "$HERE/device_sim.cpp" > "$WORK/ds_proto.cpp"
+$CXX $FLAGS -I"$HERE" -fsyntax-only "$WORK/ds_proto.cpp"
 echo "== ทดสอบเฟิร์มแวร์ + กฎฐานข้อมูล =="
 ./fbt
 echo "== ทดสอบ Google Apps Script (Code.gs) =="
