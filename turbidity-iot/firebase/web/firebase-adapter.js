@@ -26,7 +26,8 @@
   .fb-gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(5,12,28,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
   .fb-gate[hidden]{display:none}
   .fb-card{width:min(420px,100%);padding:28px 24px;border-radius:24px;display:flex;flex-direction:column;gap:14px}
-  .fb-card h2{margin:0;font-size:22px}.fb-card p{margin:0}
+  .fb-card h2{margin:0;font-size:22px;text-align:center}
+  .fb-logo{width:112px;height:112px;border-radius:50%;object-fit:cover;align-self:center;box-shadow:0 0 0 3px rgba(255,255,255,.5),0 10px 30px rgba(47,127,224,.45)}.fb-card p{margin:0}
   .fb-card label{display:flex;flex-direction:column;gap:6px;font-size:14px}
   .fb-card input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff}
   .fb-card .btn{justify-content:center;min-height:48px;font-size:16px}
@@ -51,12 +52,18 @@
   function showGate(content) { gateBody.replaceChildren(...content); gate.hidden = false; }
   function hideGate() { gate.hidden = true; }
 
+  // โลโก้: build.js ใส่รูปเป็น data URI ไว้ใน window.AQ_LOGO (ไฟล์เดียวบน Netlify)
+  function logoImg() {
+    return el('img', { class: 'fb-logo', src: window.AQ_LOGO || 'logo.jpg', alt: 'โลโก้ AquaGuard', width: '112', height: '112' });
+  }
+
   function loginForm(msg = '') {
     const email = el('input', { type: 'email', name: 'email', autocomplete: 'username', required: '', inputmode: 'email' });
     const pw = el('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: '' });
     const err = el('p', { class: 'fb-err', role: 'alert' }, msg);
     const btn = el('button', { class: 'btn btn-primary', type: 'submit' }, 'เข้าสู่ระบบ');
     const form = el('form', { class: 'fb-card glass' },
+      logoImg(),
       el('h2', {}, 'AquaGuard'),
       el('p', { class: 'muted small' }, 'เข้าสู่ระบบเพื่อดูสถานะและสั่งเปิด–ปิดวาล์ว ใช้ได้ทั้ง Wi‑Fi และ 4G/5G'),
       el('label', {}, 'อีเมล', email), el('label', {}, 'รหัสผ่าน', pw), err, btn);
@@ -78,7 +85,7 @@
   }
 
   function messageCard(title, text, withLogout) {
-    const kids = [el('h2', {}, title), el('p', { class: 'muted small' }, text)];
+    const kids = [logoImg(), el('h2', {}, title), el('p', { class: 'muted small' }, text)];
     if (withLogout) kids.push(el('button', { class: 'btn btn-glass', type: 'button', onclick: () => fb.m.signOut(fb.auth) }, 'ออกจากระบบ'));
     return [el('div', { class: 'fb-card glass' }, ...kids)];
   }

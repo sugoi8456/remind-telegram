@@ -9,6 +9,7 @@ const css = read(path.join(P, 'public/style.css'));
 const app = read(path.join(P, 'public/app.js'));
 const chart = read(path.join(P, 'node_modules/chart.js/dist/chart.umd.js'));
 const adapter = read(path.join(__dirname, 'firebase-adapter.js'));
+const LOGO = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(P, 'public/logo.jpg')).toString('base64');
 
 const CONFIG = `<script>
 /* ================= ตั้งค่า Firebase — แก้ 2 ส่วนนี้ก่อน deploy ขึ้น Netlify =================
@@ -28,9 +29,10 @@ window.AQUAGUARD_DEVICE_ID = "esp32-turbidity-01";
 
 const CH = '<script src="/vendor/chart.umd.js" defer></script>';
 const must = (s, x) => { if (!s.includes(x)) throw new Error('missing: ' + x); return s; };
-let out = must(must(must(idx, CH), '<link rel="stylesheet" href="style.css" />'), '<script src="app.js" defer></script>');
+let out = must(must(idx, 'src="logo.jpg"'), 'href="logo.jpg"').split('"logo.jpg"').join(`"${LOGO}"`);
+out = must(must(must(out, CH), '<link rel="stylesheet" href="style.css" />'), '<script src="app.js" defer></script>');
 out = out
-  .replace('<head>', () => `<head>\n${CONFIG}`)
+  .replace('<head>', () => `<head>\n${CONFIG}\n<script>window.AQ_LOGO = "${LOGO}";</script>`)
   .replace('<title>', () => '<meta name="robots" content="noindex" />\n  <meta name="apple-mobile-web-app-capable" content="yes" />\n  <meta name="mobile-web-app-capable" content="yes" />\n  <title>')
   .replace('<link rel="stylesheet" href="style.css" />', () => `<style>\n${css}\n</style>`)
   .replace(CH, () => `<script>\n${esc(adapter)}\n</script>\n<script>\n${esc(chart)}\n</script>`)
