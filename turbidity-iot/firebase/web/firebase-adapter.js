@@ -27,7 +27,10 @@
   .fb-gate[hidden]{display:none}
   .fb-card{width:min(420px,100%);padding:28px 24px;border-radius:24px;display:flex;flex-direction:column;gap:14px}
   .fb-card h2{margin:0;font-size:22px;text-align:center}
-  .fb-logo{width:112px;height:112px;border-radius:50%;object-fit:cover;align-self:center;box-shadow:0 0 0 3px rgba(255,255,255,.5),0 10px 30px rgba(47,127,224,.45)}.fb-card p{margin:0}
+  .fb-logo{width:112px;height:112px;border-radius:50%;object-fit:cover;align-self:center;box-shadow:0 0 0 3px rgba(255,255,255,.55),0 18px 40px rgba(20,90,200,.5),0 4px 10px rgba(0,0,0,.3);animation:fbFloat 5s ease-in-out infinite}
+  @keyframes fbFloat{50%{translate:0 -6px;box-shadow:0 0 0 3px rgba(255,255,255,.55),0 26px 46px rgba(20,90,200,.4),0 4px 10px rgba(0,0,0,.25)}}
+  .fb-card{border-radius:28px;animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+  @media (prefers-reduced-motion:reduce){.fb-logo,.fb-card{animation:none}}.fb-card p{margin:0}
   .fb-card label{display:flex;flex-direction:column;gap:6px;font-size:14px}
   .fb-card input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff}
   .fb-card .btn{justify-content:center;min-height:48px;font-size:16px}

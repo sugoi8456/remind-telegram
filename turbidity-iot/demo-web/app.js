@@ -558,21 +558,46 @@ function boot() {
   setInterval(loadEvents, 10000);
   setInterval(loadStats, 60000);
 }
-// ---------------------------------------------------------------- Spatial UI: แสงตามเมาส์ + เอียง 3 มิติเล็กน้อย + ไฮไลต์เมนูลอย
+// ---------------------------------------------------------------- 3D: การ์ดเอียงตามเมาส์/นิ้ว + parallax + แสงขอบ + โลโก้หันตามเมาส์ + ไฮไลต์เมนูลอย
 function initSpatial() {
-  const fine = window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches;
-  if (fine) {
-    document.querySelectorAll('.card.glass').forEach((card) => {
-      card.addEventListener('pointermove', (e) => {
-        const r = card.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        card.style.setProperty('--mx', `${x * 100}%`);
-        card.style.setProperty('--my', `${y * 100}%`);
-        card.style.setProperty('--ry', `${(x - 0.5) * 2.4}deg`);   // เอียงไม่เกิน ±1.2°
-        card.style.setProperty('--rx', `${(0.5 - y) * 2.4}deg`);
-      });
-      card.addEventListener('pointerleave', () => { card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
+  const cards = [...document.querySelectorAll('.card.glass')];
+  cards.forEach((c, i) => c.style.setProperty('--i', Math.min(i, 10)));
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) {
+    const MAX_DEG = 5;                                     // การ์ดกว้าง ~500px เอียงได้ ±5° · ใบใหญ่เอียงน้อยลงตามสัดส่วน
+    const tilt = (card, e, k) => {
+      const r = card.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      const deg = MAX_DEG * k * Math.min(1, 500 / r.width);
+      const st = card.style;
+      st.setProperty('--mx', `${(x * 100).toFixed(1)}%`); st.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+      st.setProperty('--ry', `${((x - 0.5) * 2 * deg).toFixed(2)}deg`); st.setProperty('--rx', `${((0.5 - y) * 2 * deg).toFixed(2)}deg`);
+      st.setProperty('--px', ((x - 0.5) * 2).toFixed(3)); st.setProperty('--py', ((y - 0.5) * 2).toFixed(3));
+      st.setProperty('--glow', '1'); st.setProperty('--lift', '-4px');
+      card.classList.add('tilting', 'lifted');
+    };
+    const reset = (card) => {
+      ['--rx', '--ry'].forEach((v) => card.style.setProperty(v, '0deg'));
+      ['--px', '--py', '--glow'].forEach((v) => card.style.setProperty(v, '0'));
+      card.style.setProperty('--lift', '0px');
+      card.classList.remove('tilting', 'lifted');
+    };
+    cards.forEach((card) => {
+      let raf = 0, last = null;
+      const queue = (e, k) => { last = [e.clientX, e.clientY, k]; if (!raf) raf = requestAnimationFrame(() => { raf = 0; tilt(card, { clientX: last[0], clientY: last[1] }, last[2]); }); };
+      card.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') queue(e, 1); });
+      card.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') queue(e, 0.6); });   // มือถือ: แตะค้างแล้วการ์ดเอียงหานิ้ว
+      ['pointerleave', 'pointerup', 'pointercancel'].forEach((t) => card.addEventListener(t, () => { cancelAnimationFrame(raf); raf = 0; reset(card); }));
     });
+    const logo = document.querySelector('.logo');
+    if (logo && window.matchMedia('(hover: hover)').matches) {
+      window.addEventListener('pointermove', (e) => {
+        const r = logo.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 600)), dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 400));
+        logo.style.setProperty('--ly', `${(dx * 22).toFixed(1)}deg`); logo.style.setProperty('--lx', `${(-dy * 22).toFixed(1)}deg`);
+      }, { passive: true });
+    }
   }
   const links = [...document.querySelectorAll('.ornament a')];
   const io = new IntersectionObserver((entries) => {

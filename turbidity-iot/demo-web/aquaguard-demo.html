@@ -387,6 +387,162 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
 .recip-name { display: inline-flex; align-items: center; gap: 8px; }
 .recip-name .ic { color: var(--text-2); }
 
+/* =====================================================================
+   3D Interactive + กริด 8pt
+   - ทุกระยะเป็นพหุคูณของ 8px · การ์ดในแถวเดียวกันสูงเท่ากัน · เนื้อหาห่างขอบการ์ดเท่ากันทุกใบ (--pad)
+   - ตัวหนังสือ/โลโก้ไม่ล้นขอบ: คอลัมน์ minmax(0,1fr), min-width:0, ตัดคำได้
+   - 3D: การ์ดเอียงตามเมาส์/นิ้ว (perspective จริง) + ชั้นในเลื่อนต่างระดับ (parallax) + แสงขอบตามตำแหน่ง
+   ===================================================================== */
+:root {
+  --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px;
+  --gap: clamp(16px, 2vw, 24px);
+  --pad: clamp(16px, 2.2vw, 24px);
+  --radius: 28px;
+  --r-in: 18px;                  /* มุมกล่องด้านใน = มุมการ์ด − ระยะขอบ (มุมซ้อนกันพอดี) */
+  --depth: 1200px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+body { padding: var(--s3) clamp(16px, 3vw, 32px) var(--s4) calc(clamp(16px, 3vw, 32px) + 88px); }
+@media (max-width: 900px) { body { padding: var(--s2) var(--s2) 112px; } }
+.topbar, .banner, .grid, .foot { width: 100%; max-width: 1400px; margin-left: auto; margin-right: auto; }
+
+/* ---------- กริด ---------- */
+.grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); margin-top: var(--gap); align-items: stretch; }
+.card { padding: var(--pad); display: flex; flex-direction: column; min-width: 0; }
+.card > * { min-width: 0; }
+.card-head { margin-bottom: var(--s2); gap: var(--s1) var(--s2); min-height: 32px; }
+.card-head h2 { flex: 1 1 12ch; min-width: 0; line-height: 1.3; }
+.card-head > :not(h2) { flex: none; max-width: 100%; }
+h1, h2, p, dt, dd, li, .tag, .chip, .kpi, .valve-text, .timer-label { overflow-wrap: anywhere; }
+.chart-box { flex: 1 1 auto; min-height: 250px; height: auto; }
+.chart-box.tall { min-height: 300px; }
+.table-wrap, .events { flex: 1 1 auto; max-height: 360px; }
+.table-wrap { border-radius: var(--r-in); padding: var(--s1); }
+.tbl th, .tbl td { padding: var(--s1) 12px; }
+.tbl th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+/* ปุ่มเลือกแบบแคปซูล: หดได้ ไม่ดันการ์ดให้ล้น */
+.mode-switch button { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; }
+.seg button { flex: 0 0 auto; }
+.valve { flex: 1 1 auto; justify-content: center; padding: 0; gap: var(--s2); }
+.gauge-wrap, .gauge-foot { width: 100%; }   /* margin:auto ในคอลัมน์ flex ทำให้หดตามเนื้อหา → บังคับเต็มความกว้าง (สูงสุด 300px) */
+.kpi-grid { gap: var(--s2); margin-bottom: var(--s2); flex: 1 1 auto; }
+.kpi { border-radius: var(--r-in); padding: var(--s2); min-width: 0; }
+.kpi strong { font-size: clamp(1.6rem, 1.2rem + 1.2vw, 2.1rem); }
+.info { border-radius: var(--r-in); padding: 0 var(--s2); flex: 1 1 auto; align-content: start; }
+.info div { padding: 12px 0; min-width: 0; }
+.info dt { flex: none; max-width: 50%; }
+.info dd { min-width: 0; }
+.events { gap: var(--s1); }
+.events li { border-radius: var(--r-in); padding: 12px var(--s2); min-width: 0; }
+.plant-wrap { border-radius: var(--r-in); }
+.plant-card { padding-bottom: var(--pad); }
+.turb-scale { gap: var(--s2); margin-top: var(--s3); }
+fieldset { border-radius: var(--r-in); }
+
+/* แท็บเล็ต: 2 คอลัมน์ · การ์ดที่อยู่ลำพังขยายเต็มแถว */
+@media (max-width: 1100px) {
+  .span-4, .span-6 { grid-column: span 6; }
+  .span-8, .t-12 { grid-column: span 12; }
+  .kpis .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .devcard .info { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s3); }
+  .devcard .info div:nth-last-child(2) { border-bottom: 0; }
+}
+/* มือถือ: 1 คอลัมน์ */
+@media (max-width: 720px) {
+  .grid > * { grid-column: span 12 !important; }
+  .kpis .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .devcard .info { grid-template-columns: minmax(0, 1fr); }
+  .devcard .info div:nth-last-child(2) { border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .chart-box, .chart-box.tall { min-height: 240px; }
+  .plant { min-height: 0; }                  /* แผนผังย่อตามความกว้าง ไม่เหลือที่ว่างบนล่าง */
+  .tbl { font-size: 0.78rem; }
+  .tbl th, .tbl td { padding: var(--s1) 6px; }
+  .card-head > .seg { flex: 1 1 100%; }
+  .seg button { flex: 1 1 0; min-width: 0; }
+  .mode-switch button, .seg button { font-size: 0.85rem; padding-left: 4px; padding-right: 4px; }
+}
+
+/* ---------- แถบด้านบน: สี่เหลี่ยมมุมมน (โลโก้ไม่ชนขอบโค้ง) ---------- */
+.topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2);
+  padding: var(--s2) var(--s3); border-radius: var(--radius); }
+.brand { min-width: 0; gap: var(--s2); }
+.brand > div:last-child { min-width: 0; }
+h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
+.sub { line-height: 1.4; }
+.top-right { gap: var(--s1); justify-content: flex-end; min-width: 0; }
+@media (max-width: 900px) {
+  .topbar { grid-template-columns: minmax(0, 1fr); padding: var(--s2); }
+  .top-right { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "user user user" "pill seen btn";
+    align-items: center; gap: var(--s1) 12px; }
+  #fbUser:not([hidden]) { grid-area: user; display: flex; justify-content: space-between; min-width: 0;
+    padding-bottom: var(--s1); border-bottom: 1px solid rgba(255,255,255,.1); }
+  #fbEmail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #onlinePill { grid-area: pill; }
+  #lastSeen { grid-area: seen; min-width: 0; font-size: .78rem; line-height: 1.3; }
+  #btnSettings { grid-area: btn; }
+  .ornament { gap: 4px; }
+}
+
+/* โลโก้ 3 มิติ: ลอยขึ้นลง + หันตามเมาส์ + แสงสะท้อนบนผิว */
+.logo { position: relative; width: 56px; height: 56px; transform: perspective(400px) rotateX(var(--lx, 0deg)) rotateY(var(--ly, 0deg));
+  transition: transform .6s var(--ease);
+  box-shadow: 0 0 0 2px rgba(255,255,255,.6), 0 12px 26px rgba(20,90,200,.45), 0 2px 6px rgba(0,0,0,.3); }
+.logo::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.55), transparent 42%), radial-gradient(circle at 70% 90%, rgba(0,40,90,.35), transparent 50%); }
+
+/* ---------- การ์ด 3 มิติ ---------- */
+.card.glass, .card.glass:hover {
+  transform: perspective(var(--depth)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, var(--lift, 0px), 0);
+  transition: transform .5s var(--ease), box-shadow .4s var(--ease);
+}
+.card.glass.tilting { transition: transform .12s linear, box-shadow .3s; }
+.card.glass.lifted { box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.22), 0 44px 90px rgba(4,10,24,0.55), 0 10px 24px rgba(4,10,24,0.3); }
+.card.glass::before { opacity: var(--glow, 0); }
+/* ขอบเรืองแสงตามตำแหน่งเมาส์/นิ้ว */
+.card.glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(160,220,255,.75), transparent 65%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: var(--glow, 0); transition: opacity .35s; }
+/* ชั้นในเลื่อนต่างระดับ (parallax): หัวการ์ดลอยสูงกว่าเนื้อหา — เลื่อนไม่เกิน 4px จึงไม่ชนขอบ */
+.card.glass > .card-head, .gauge-value, .kpi strong, .valve-text strong, .plant-wrap {
+  transform: translate3d(calc(var(--px, 0) * var(--z, 4px)), calc(var(--py, 0) * var(--z, 4px)), 0);
+  transition: transform .5s var(--ease); }
+.gauge-value, .kpi strong, .valve-text strong { --z: 3px; }
+.plant-wrap { --z: -3px; }
+.card.glass.tilting > .card-head, .card.glass.tilting .gauge-value, .card.glass.tilting .kpi strong,
+.card.glass.tilting .valve-text strong, .card.glass.tilting .plant-wrap { transition: transform .12s linear; }
+.gauge-value strong, .kpi strong, .valve-text strong { text-shadow: 0 6px 18px rgba(0,0,0,.35); }
+
+/* เปิดหน้า: การ์ดลอยขึ้นจากด้านลึกทีละใบ */
+@keyframes rise { from { opacity: 0; translate: 0 28px; scale: .97; } }
+.card.glass { animation: rise .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.topbar { animation: rise .6s var(--ease) both; }
+
+/* ช่องข้อมูลย่อยนูนขึ้นเมื่อชี้ */
+.kpi, .events li, .info div { transition: transform .3s var(--ease), background .3s; }
+@media (hover: hover) {
+  .kpi:hover { transform: translateY(-3px); background: rgba(0,0,0,.3); box-shadow: 0 10px 20px rgba(0,0,0,.2); }
+  .events li:hover { transform: translateX(3px); background: rgba(0,0,0,.28); }
+}
+
+/* ปุ่มนูน 3 มิติ: มีขอบล่าง กดแล้วยุบลง */
+.btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 3px 0 rgba(0,0,0,.28), 0 8px 18px rgba(0,0,0,.18); transition: background .2s, transform .12s, box-shadow .12s; }
+.btn:active { transform: translateY(3px); box-shadow: inset 0 2px 4px rgba(0,0,0,.25), 0 0 0 rgba(0,0,0,0); }
+.mode-switch button.active, .seg button.active { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 3px 0 rgba(0,0,0,.25), 0 6px 14px rgba(0,0,0,.2); }
+.mode-switch button:active, .seg button:active { transform: translateY(2px); }
+.mode-switch, .seg { box-shadow: inset 0 2px 6px rgba(0,0,0,.3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .card.glass, .topbar { animation: none; }
+  .card.glass, .card.glass:hover, .logo { transform: none !important; }
+}
+@media (max-width: 360px) {
+  :root { --pad: 14px; }
+  .tbl { font-size: 0.74rem; }
+  .tbl th, .tbl td { padding: 6px 4px; }
+}
+
 </style>
   <script>
 // ===== โหมดเดโม: จำลองเซิร์ฟเวอร์และบอร์ด ESP32 ในเบราว์เซอร์ (ไม่ต้องรันเซิร์ฟเวอร์) =====
@@ -769,7 +925,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     </section>
 
     <!-- KPI การเปิดวาล์ว -->
-    <section class="card glass span-4 kpis">
+    <section class="card glass span-4 t-12 kpis">
       <div class="card-head"><h2>จำนวนครั้งที่เปิดวาล์ว</h2></div>
       <div class="kpi-grid">
         <div class="kpi"><span class="muted">วันนี้</span><strong id="kToday">-</strong><small id="kTodayT">-</small></div>
@@ -800,7 +956,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     </section>
 
     <!-- ข้อมูลอุปกรณ์ -->
-    <section class="card glass span-4">
+    <section class="card glass span-4 t-12 devcard">
       <div class="card-head"><h2>อุปกรณ์ &amp; การแจ้งเตือน</h2></div>
       <dl class="info">
         <div><dt>Device ID</dt><dd id="iDev">-</dd></div>
@@ -830,7 +986,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     </section>
 
     <!-- สถิติน้ำขุ่นรายเดือน -->
-    <section class="card glass span-7">
+    <section class="card glass span-6">
       <div class="card-head"><h2>สถิติความขุ่นรายเดือน</h2><span class="muted small" id="yearLbl"></span></div>
       <div class="legend-row small">
         <span><i class="key-line s1"></i>เฉลี่ย (NTU)</span>
@@ -840,7 +996,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
       <div class="chart-box"><canvas id="chartTurb" aria-label="ความขุ่นเฉลี่ยและสูงสุดรายเดือน"></canvas></div>
     </section>
 
-    <section class="card glass span-5">
+    <section class="card glass span-6">
       <div class="card-head"><h2>ตารางสรุปรายเดือน</h2></div>
       <div class="table-wrap">
         <table class="tbl">
@@ -851,7 +1007,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     </section>
 
     <!-- รายปี -->
-    <section class="card glass span-5">
+    <section class="card glass span-6">
       <div class="card-head"><h2>สรุปรายปี</h2></div>
       <div class="table-wrap">
         <table class="tbl">
@@ -862,7 +1018,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: #40a9ff; }
     </section>
 
     <!-- บันทึกเหตุการณ์ -->
-    <section id="secEvents" class="card glass span-7">
+    <section id="secEvents" class="card glass span-6">
       <div class="card-head"><h2>บันทึกเหตุการณ์ &amp; การแจ้งเตือน</h2></div>
       <ul class="events" id="eventList"></ul>
     </section>
@@ -1472,21 +1628,46 @@ function boot() {
   setInterval(loadEvents, 10000);
   setInterval(loadStats, 60000);
 }
-// ---------------------------------------------------------------- Spatial UI: แสงตามเมาส์ + เอียง 3 มิติเล็กน้อย + ไฮไลต์เมนูลอย
+// ---------------------------------------------------------------- 3D: การ์ดเอียงตามเมาส์/นิ้ว + parallax + แสงขอบ + โลโก้หันตามเมาส์ + ไฮไลต์เมนูลอย
 function initSpatial() {
-  const fine = window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches;
-  if (fine) {
-    document.querySelectorAll('.card.glass').forEach((card) => {
-      card.addEventListener('pointermove', (e) => {
-        const r = card.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        card.style.setProperty('--mx', `${x * 100}%`);
-        card.style.setProperty('--my', `${y * 100}%`);
-        card.style.setProperty('--ry', `${(x - 0.5) * 2.4}deg`);   // เอียงไม่เกิน ±1.2°
-        card.style.setProperty('--rx', `${(0.5 - y) * 2.4}deg`);
-      });
-      card.addEventListener('pointerleave', () => { card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
+  const cards = [...document.querySelectorAll('.card.glass')];
+  cards.forEach((c, i) => c.style.setProperty('--i', Math.min(i, 10)));
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) {
+    const MAX_DEG = 5;                                     // การ์ดกว้าง ~500px เอียงได้ ±5° · ใบใหญ่เอียงน้อยลงตามสัดส่วน
+    const tilt = (card, e, k) => {
+      const r = card.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      const deg = MAX_DEG * k * Math.min(1, 500 / r.width);
+      const st = card.style;
+      st.setProperty('--mx', `${(x * 100).toFixed(1)}%`); st.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+      st.setProperty('--ry', `${((x - 0.5) * 2 * deg).toFixed(2)}deg`); st.setProperty('--rx', `${((0.5 - y) * 2 * deg).toFixed(2)}deg`);
+      st.setProperty('--px', ((x - 0.5) * 2).toFixed(3)); st.setProperty('--py', ((y - 0.5) * 2).toFixed(3));
+      st.setProperty('--glow', '1'); st.setProperty('--lift', '-4px');
+      card.classList.add('tilting', 'lifted');
+    };
+    const reset = (card) => {
+      ['--rx', '--ry'].forEach((v) => card.style.setProperty(v, '0deg'));
+      ['--px', '--py', '--glow'].forEach((v) => card.style.setProperty(v, '0'));
+      card.style.setProperty('--lift', '0px');
+      card.classList.remove('tilting', 'lifted');
+    };
+    cards.forEach((card) => {
+      let raf = 0, last = null;
+      const queue = (e, k) => { last = [e.clientX, e.clientY, k]; if (!raf) raf = requestAnimationFrame(() => { raf = 0; tilt(card, { clientX: last[0], clientY: last[1] }, last[2]); }); };
+      card.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') queue(e, 1); });
+      card.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') queue(e, 0.6); });   // มือถือ: แตะค้างแล้วการ์ดเอียงหานิ้ว
+      ['pointerleave', 'pointerup', 'pointercancel'].forEach((t) => card.addEventListener(t, () => { cancelAnimationFrame(raf); raf = 0; reset(card); }));
     });
+    const logo = document.querySelector('.logo');
+    if (logo && window.matchMedia('(hover: hover)').matches) {
+      window.addEventListener('pointermove', (e) => {
+        const r = logo.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 600)), dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 400));
+        logo.style.setProperty('--ly', `${(dx * 22).toFixed(1)}deg`); logo.style.setProperty('--lx', `${(-dy * 22).toFixed(1)}deg`);
+      }, { passive: true });
+    }
   }
   const links = [...document.querySelectorAll('.ornament a')];
   const io = new IntersectionObserver((entries) => {
