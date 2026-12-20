@@ -19,6 +19,7 @@
  *   - ทุก 1 นาที    : เขียน devices/<id>/daily/<วันที่> (สถิติรายวัน)
  *  แจ้งเตือน LINE OA (ส่งจากบอร์ดตรงถึง LINE Messaging API — ไม่ต้องมีเซิร์ฟเวอร์)
  *   - เปิด/ปิดวาล์ว, เซ็นเซอร์ผิดปกติ/กลับมาปกติ, บอร์ดเปิดเครื่องใหม่, กลับมาออนไลน์หลังเน็ตหลุด
+ *   - ส่งเป็นการ์ด infographic (Flex Message) — ตั้ง LINE_USE_FLEX 0 ถ้าต้องการข้อความตัวอักษรแบบเดิม
  *   - สรุปประจำวันตามเวลาที่ตั้ง · ปุ่มทดสอบจากหน้าเว็บ · ผู้รับ/ตัวเลือกตั้งจากหน้าเว็บ (ctrl)
  *  ความปลอดภัย: เซ็นเซอร์หลุด → ปิดวาล์ว · เปิดนานเกิน max_open → ปิด · บูตใหม่ → วาล์วปิด + โหมดอัตโนมัติ
  * =====================================================================
@@ -41,7 +42,7 @@
 #define ESP_ARDUINO_VERSION_MAJOR 1
 #endif
 
-#define FW_VERSION "2.1.0-firebase"
+#define FW_VERSION "2.2.0-firebase"
 
 // ------------------------------------------------------------------
 //  สถานะที่ใช้ร่วมกันระหว่าง 2 core (ป้องกันด้วย spinlock)
@@ -329,7 +330,8 @@ struct LineCfg {
 static LineCfg gLine;
 
 struct LineMsg {
-  String   text;
+  String   text;              // ข้อความตัวอักษร (ใช้เป็น altText ของการ์ดด้วย)
+  LineCard card;              // การ์ด infographic (Flex Message)
   String   eventKey;          // อัปเดต events/<key>/line_sent เมื่อส่งสำเร็จ
   uint8_t  tries;
   uint32_t nextTry;
@@ -355,9 +357,29 @@ static const char* reasonTh(const char* r) {
 }
 
 String timeLine(int64_t ms) { return gTimeKnown ? String("\nเวลา: ") + fmtThai(ms) : String(); }
+String whenTxt(int64_t ms) { return gTimeKnown ? fmtThai(ms) : String(); }
+
+// การ์ดพื้นฐาน: ค่าความขุ่นตัวใหญ่ + เกจเทียบมาตรฐาน
+LineCard ntuCard(uint8_t tone, const String& title, const String& sub, int64_t at, float ntu, float thr, const String& bigNote) {
+  LineCard c;
+  c.tone = tone; c.title = title; c.sub = sub; c.when = whenTxt(at);
+  c.big = fmt1(ntu); c.unit = "NTU"; c.bigNote = bigNote;
+  c.gauge = lineGaugePct(ntu, thr);
+  c.gMid = String("มาตรฐาน ") + fmt1(thr); c.gMax = fmt1(thr * 2);
+  return c;
+}
+String pairLine(const String& k, const String& v) { return k + "\t" + v + "\n"; }
+
+// ส่งข้อความในคิว/ข้อความทดสอบ: การ์ด (ถ้าเปิดใช้) หรือข้อความตัวอักษร
+int lineSend(const String& text, const LineCard& card) {
+#if LINE_USE_FLEX
+  if (card.valid()) return line.sendCard(text, card, LINE_DASHBOARD_URL, gLine.to, gLine.toN);
+#endif
+  return line.send(text, gLine.to, gLine.toN);
+}
 
 // เข้าคิวข้อความ LINE · valve = ข้อความเปิด/ปิดวาล์ว (นับเพดานต่อชั่วโมงกันโควตาหมด)
-void lineQueue(String text, const String& eventKey, bool valve) {
+void lineQueue(String text, LineCard card, const String& eventKey, bool valve) {
   if (!line.configured()) return;
   if (valve) {
     const uint32_t now = millis();
@@ -365,7 +387,9 @@ void lineQueue(String text, const String& eventKey, bool valve) {
     if (gLineHourCount >= gLineCap) { gLineSkipped++; return; }
     gLineHourCount++;
     if (gLineSkipped) {
-      text += String("\n(งดแจ้งเปิด/ปิดวาล์วไป ") + String(gLineSkipped) + " ครั้งในชั่วโมงที่ผ่านมา เพื่อประหยัดโควตา LINE — ดูรายละเอียดบนเว็บ)";
+      const String skip = String("งดแจ้งเปิด/ปิดวาล์วไป ") + String(gLineSkipped) + " ครั้งในชั่วโมงที่ผ่านมา เพื่อประหยัดโควตา LINE — ดูรายละเอียดบนเว็บ";
+      text += String("\n(") + skip + ")";
+      card.note = card.note.length() ? card.note + "\n" + skip : skip;
       gLineSkipped = 0;
     }
   }
@@ -373,36 +397,65 @@ void lineQueue(String text, const String& eventKey, bool valve) {
     for (int i = 1; i < LINE_QUEUE_LEN; i++) gLineQ[i - 1] = gLineQ[i];
     gLineQN--;
   }
-  gLineQ[gLineQN++] = LineMsg{text, eventKey, 0, 0};
+  gLineQ[gLineQN++] = LineMsg{text, card, eventKey, 0, 0};
 }
 
-// สร้างข้อความ LINE จากเหตุการณ์ที่บันทึกขึ้น Firebase แล้ว
+// สร้างข้อความ + การ์ด LINE จากเหตุการณ์ที่บันทึกขึ้น Firebase แล้ว
 void lineForEvent(const Event& e, const String& key, const tv::Settings& s) {
   const int64_t at = epochMs(e.atMs);
+  const bool autoR = !strcmp(e.reason, "auto");
   if (!strcmp(e.type, "valve_open")) {
     if (!gLine.onOpen) return;
-    String t = String("🚰 เปิดวาล์ว") + (!strcmp(e.reason, "auto") ? " — น้ำขุ่นเกินมาตรฐาน" : "") +
+    String t = String("🚰 เปิดวาล์ว") + (autoR ? " — น้ำขุ่นเกินมาตรฐาน" : "") +
                "\nความขุ่น: " + fmt1(e.ntu) + " NTU (มาตรฐาน " + fmt1(s.thresholdNtu) + " NTU)" +
                "\nสาเหตุ: " + reasonTh(e.reason) + timeLine(at);
     if (gDay.loaded) t += String("\nวันนี้เปิดวาล์วแล้ว ") + String((int)gDay.blowdowns) + " ครั้ง";
-    lineQueue(t, key, true);
+    LineCard c = ntuCard(autoR ? TONE_TURBID : TONE_INFO, "🚰 เปิดวาล์วระบายน้ำ",
+                         autoR ? String("น้ำขุ่นเกินมาตรฐาน") : String(reasonTh(e.reason)), at, e.ntu, s.thresholdNtu,
+                         String("ความขุ่นตอนเปิด · มาตรฐานไม่เกิน ") + fmt1(s.thresholdNtu) + " NTU");
+    if (gDay.loaded) c.tiles += pairLine("วันนี้เปิดแล้ว", String((int)gDay.blowdowns) + " ครั้ง");
+    if (autoR) c.tiles += pairLine("ปิดเองเมื่อ", String("ใสต่อเนื่อง ") + fmtDuration(s.closeDelayS));
+    c.rows = pairLine("สาเหตุ", reasonTh(e.reason));
+    if (autoR && s.maxOpenS) c.rows += pairLine("เปิดนานสุด", fmtDuration(s.maxOpenS));
+    lineQueue(t, c, key, true);
   } else if (!strcmp(e.type, "valve_close")) {
     if (!gLine.onClose) return;
     const bool maxOpen = !strcmp(e.reason, "max_open");
-    String t = String(maxOpen ? "⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด" : !strcmp(e.reason, "auto") ? "✅ ปิดวาล์ว — น้ำใสกลับสู่มาตรฐาน" : "✅ ปิดวาล์ว") +
+    String t = String(maxOpen ? "⏱ ปิดวาล์ว — เปิดครบเวลาสูงสุด" : autoR ? "✅ ปิดวาล์ว — น้ำใสกลับสู่มาตรฐาน" : "✅ ปิดวาล์ว") +
                "\nความขุ่น: " + fmt1(e.ntu) + " NTU" +
                "\nเปิดนาน: " + fmtDuration(e.durS) + " (สูงสุด " + fmt1(e.peakNtu) + " NTU)" +
                "\nสาเหตุ: " + reasonTh(e.reason) + timeLine(at);
     if (maxOpen) t += String("\nเริ่มวัดความขุ่นใหม่: ถ้ายังขุ่นต่อเนื่อง ") + fmtDuration(s.openDelayS) + " จะเปิดรอบใหม่";
-    lineQueue(t, key, true);
+    LineCard c = ntuCard(maxOpen ? TONE_TURBID : autoR ? TONE_CLEAR : TONE_INFO,
+                         maxOpen ? "⏱ ปิดวาล์ว (ครบเวลาสูงสุด)" : "✅ ปิดวาล์วแล้ว",
+                         maxOpen ? String("เปิดครบเวลาที่ตั้งไว้") : autoR ? String("น้ำใสกลับสู่มาตรฐาน") : String(reasonTh(e.reason)),
+                         at, e.ntu, s.thresholdNtu, String("ความขุ่นตอนปิด · มาตรฐานไม่เกิน ") + fmt1(s.thresholdNtu) + " NTU");
+    c.tiles = pairLine("เปิดนาน", fmtDuration(e.durS)) + pairLine("ขุ่นสูงสุดระหว่างเปิด", fmt1(e.peakNtu) + " NTU");
+    c.rows = pairLine("สาเหตุ", reasonTh(e.reason));
+    if (maxOpen) c.note = String("เริ่มวัดความขุ่นใหม่ — ถ้ายังขุ่นต่อเนื่อง ") + fmtDuration(s.openDelayS) + " จะเปิดรอบใหม่";
+    lineQueue(t, c, key, true);
   } else if (!strcmp(e.type, "sensor_fault")) {
-    lineQueue(String("⚠️ เซ็นเซอร์ความขุ่นผิดปกติ (สัญญาณหาย/สายหลุด)\nระบบปิดวาล์วไว้ก่อน") + timeLine(at), key, false);
+    LineCard c;
+    c.tone = TONE_FAULT; c.title = "⚠️ เซ็นเซอร์ความขุ่นผิดปกติ"; c.sub = "สัญญาณหาย / สายหลุด"; c.when = whenTxt(at);
+    c.big = "—"; c.bigNote = "อ่านค่าความขุ่นไม่ได้";
+    c.rows = pairLine("วาล์ว", "ปิดไว้ก่อนเพื่อความปลอดภัย") + pairLine("บอร์ด", DEVICE_ID);
+    c.note = "ตรวจ: สายสัญญาณ A → ขา 34 · สวิตช์บนบอร์ดเซ็นเซอร์ต้องอยู่ที่ A (Analog) · ไฟเลี้ยงเซ็นเซอร์ 5V";
+    lineQueue(String("⚠️ เซ็นเซอร์ความขุ่นผิดปกติ (สัญญาณหาย/สายหลุด)\nระบบปิดวาล์วไว้ก่อน") + timeLine(at), c, key, false);
   } else if (!strcmp(e.type, "sensor_ok")) {
-    lineQueue(String("✅ เซ็นเซอร์ความขุ่นกลับมาทำงานปกติ") + timeLine(at), key, false);
+    // ไม่แสดงตัวเลขความขุ่น: ตอนเกิดเหตุการณ์ค่าเฉลี่ยยังไม่เต็มรอบ (ดูค่าจริงในการ์ดถัดไป/หน้าเว็บ)
+    LineCard c;
+    c.tone = TONE_CLEAR; c.title = "✅ เซ็นเซอร์กลับมาทำงานปกติ"; c.sub = "อ่านค่าความขุ่นได้แล้ว"; c.when = whenTxt(at);
+    c.tiles = pairLine("เซ็นเซอร์", "ปกติ") + pairLine("วาล์ว", "ควบคุมตามค่าความขุ่น");
+    c.rows = pairLine("บอร์ด", DEVICE_ID);
+    lineQueue(String("✅ เซ็นเซอร์ความขุ่นกลับมาทำงานปกติ") + timeLine(at), c, key, false);
   } else if (!strcmp(e.type, "reboot")) {
     if (!gLine.onOffline) return;
+    LineCard c;                                            // ตอนบูตยังไม่มีค่าความขุ่นเฉลี่ย → ไม่แสดงตัวเลข
+    c.tone = TONE_MUTED; c.title = "🔄 อุปกรณ์เริ่มทำงาน"; c.sub = "เปิดเครื่องใหม่ / ไฟกลับมา"; c.when = whenTxt(at);
+    c.tiles = pairLine("วาล์ว", "ปิด") + pairLine("โหมด", "อัตโนมัติ");
+    c.rows = pairLine("บอร์ด", DEVICE_ID) + pairLine("เฟิร์มแวร์", FW_VERSION);
     lineQueue(String("🔄 อุปกรณ์เริ่มทำงาน (เปิดเครื่องใหม่ / ไฟกลับมา)\nวาล์วปิด · โหมดอัตโนมัติ\nความขุ่นปัจจุบัน ") +
-              fmt1(e.ntu) + " NTU" + timeLine(at), key, false);
+              fmt1(e.ntu) + " NTU" + timeLine(at), c, key, false);
   }
 }
 
@@ -413,7 +466,7 @@ void flushLine() {
     LineMsg& m = gLineQ[i];
     if (m.nextTry && (int32_t)(now - m.nextTry) < 0) continue;
     fb.disconnect();                                       // คืนหน่วยความจำ TLS ของ Firebase ก่อนเปิด TLS ไป LINE
-    const int n = line.send(m.text, gLine.to, gLine.toN);
+    const int n = lineSend(m.text, m.card);
     bool drop = true;
     if (n > 0) {
       gLineSent++; gLineErr = "";
@@ -453,7 +506,13 @@ void handleLineTest(double req) {
     const String text = String("✅ ทดสอบการแจ้งเตือน AquaGuard\nบอร์ด: ") + DEVICE_ID +
                         "\nความขุ่นปัจจุบัน " + fmt1(snap.ntu) + " NTU · วาล์ว" + (snap.valveOpen ? "เปิด" : "ปิด") +
                         timeLine(epochMs(millis()));
-    const int n = line.send(text, gLine.to, gLine.toN);
+    tv::Settings s = gSet;
+    const int64_t at = epochMs(millis());
+    LineCard c = ntuCard(TONE_INFO, "✅ ทดสอบการแจ้งเตือน", "การ์ดแจ้งเตือนจาก AquaGuard ทำงานปกติ", at, snap.ntu, s.thresholdNtu, "ความขุ่นปัจจุบัน");
+    if (snap.sensorFault) { c.big = "—"; c.gauge = -1; c.bigNote = "เซ็นเซอร์ผิดปกติ"; }
+    c.tiles = pairLine("วาล์ว", snap.valveOpen ? "เปิด" : "ปิด") + pairLine("ผู้รับ", gLine.toN ? String(gLine.toN) + " ราย" : String("เพื่อนทุกคน"));
+    c.rows = pairLine("บอร์ด", DEVICE_ID) + pairLine("โหมด", s.mode == tv::Mode::Auto ? "อัตโนมัติ" : s.mode == tv::Mode::Open ? "บังคับเปิด" : "บังคับปิด");
+    const int n = lineSend(text, c);
     if (n > 0) { gLineSent++; gLineErr = ""; result = gLine.toN ? String("ok:") + String(n) + "/" + String(gLine.toN) : String("ok:all"); }
     else { gLineErr = line.lastError(); result = String("fail:") + gLineErr; }
     gLineQuotaAt = 0;
@@ -490,7 +549,20 @@ void checkDailySummary() {
              "\n• เวลาน้ำขุ่นเกินมาตรฐาน: " + String((int)(gDay.turbidS / 60)) + " นาที" +
              "\n• ตอนนี้: " + (snap.sensorFault ? String("เซ็นเซอร์ผิดปกติ") : fmt1(snap.ntu) + " NTU") +
              ", วาล์ว" + (snap.valveOpen ? "เปิด" : "ปิด");
-  lineQueue(t, String(), false);
+  const float thr = gSet.thresholdNtu;
+  LineCard k;
+  k.tone = TONE_SUMMARY; k.title = "📊 สรุปประจำวัน"; k.sub = String("วันที่ ") + date; k.when = whenTxt(nowMs);
+  if (gDay.ntuN) {
+    const float avg = (float)(gDay.ntuSum / gDay.ntuN);
+    k.big = fmt1(avg); k.unit = "NTU"; k.bigNote = String("ความขุ่นเฉลี่ยวันนี้ · มาตรฐานไม่เกิน ") + fmt1(thr) + " NTU";
+    k.gauge = lineGaugePct(avg, thr); k.gMid = String("มาตรฐาน ") + fmt1(thr); k.gMax = fmt1(thr * 2);
+  } else { k.big = "—"; k.bigNote = "วันนี้ยังไม่มีข้อมูลความขุ่น"; }
+  k.tiles = pairLine("เปิดวาล์ว", String((int)gDay.blowdowns) + " ครั้ง") +
+            pairLine("เวลาเปิดรวม", fmtDuration((uint32_t)gDay.openS)) +
+            pairLine("ขุ่นเกินมาตรฐาน", String((int)(gDay.turbidS / 60)) + " นาที") +
+            pairLine("ต่ำสุด – สูงสุด", gDay.ntuN ? fmt1(gDay.ntuMin) + " – " + fmt1(gDay.ntuMax) : String("-"));
+  k.rows = pairLine("ตอนนี้", (snap.sensorFault ? String("เซ็นเซอร์ผิดปกติ") : fmt1(snap.ntu) + " NTU") + " · วาล์ว" + (snap.valveOpen ? "เปิด" : "ปิด"));
+  lineQueue(t, k, String(), false);
 }
 
 // ------------------------------------------------------------------
@@ -672,11 +744,18 @@ bool pushStatus() {
 
   // กลับมาออนไลน์หลังขาดการเชื่อมต่อนาน → แจ้ง LINE
   static uint32_t lastOk = 0;
-  if (lastOk && t1 - lastOk > OFFLINE_ALERT_MS && gLine.onOffline)
-    lineQueue(String("📶 อุปกรณ์กลับมาออนไลน์\nขาดการเชื่อมต่อประมาณ ") + fmtDuration((t1 - lastOk) / 1000) +
+  if (lastOk && t1 - lastOk > OFFLINE_ALERT_MS && gLine.onOffline) {
+    const String gone = fmtDuration((t1 - lastOk) / 1000);
+    LineCard c = ntuCard(TONE_INFO, "📶 อุปกรณ์กลับมาออนไลน์", String("ขาดการเชื่อมต่อประมาณ ") + gone, epochMs(t1),
+                         snap.ntu, s.thresholdNtu, "ความขุ่นปัจจุบัน");
+    if (snap.sensorFault) { c.big = "—"; c.gauge = -1; c.bigNote = "เซ็นเซอร์ผิดปกติ"; }
+    c.tiles = pairLine("วาล์ว", snap.valveOpen ? "เปิด" : "ปิด") + pairLine("ขาดการเชื่อมต่อ", gone);
+    c.note = "ระหว่างนั้นบอร์ดควบคุมวาล์วเองตามปกติ";
+    lineQueue(String("📶 อุปกรณ์กลับมาออนไลน์\nขาดการเชื่อมต่อประมาณ ") + gone +
               "\nความขุ่นปัจจุบัน " + (snap.sensorFault ? String("- (เซ็นเซอร์ผิดปกติ)") : fmt1(snap.ntu) + " NTU") +
               " · วาล์ว" + (snap.valveOpen ? "เปิด" : "ปิด") +
-              "\n(ระหว่างนั้นบอร์ดควบคุมวาล์วเองตามปกติ)" + timeLine(epochMs(t1)), String(), false);
+              "\n(ระหว่างนั้นบอร์ดควบคุมวาล์วเองตามปกติ)" + timeLine(epochMs(t1)), c, String(), false);
+  }
   lastOk = t1;
 
   // สะสมสถิติรายวัน

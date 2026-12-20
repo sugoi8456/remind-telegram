@@ -76,8 +76,17 @@ static std::vector<JsonDocument> eventsOf(const char* type) {
 }
 static void ownerPatch(const std::string& body) { std::string o; dbReq("PATCH", "/devices/esp32-turbidity-01/ctrl", body, o); }
 static const std::string LINE_MOCK = "http://127.0.0.1:9110";
-static JsonDocument lineLog() { std::string o; JsonDocument d; raw("GET", LINE_MOCK + "/__log", "", o); deserializeJson(d, o); return d; }
+static JsonDocument lineLog() { std::string o; JsonDocument d; raw("GET", LINE_MOCK + "/__log", "", o); deserializeJson(d, o, DeserializationOption::NestingLimit(40)); return d; }
 static void lineReset() { std::string o; raw("POST", LINE_MOCK + "/__reset", "{}", o); }
+// การ์ด Flex ของข้อความแรกที่ altText มีคำว่า needle → JSON (ว่าง = ไม่ใช่การ์ด)
+static std::string lineFlex(const JsonDocument& log, const char* needle) {
+  for (JsonVariantConst m : log.as<JsonArrayConst>())
+    if (std::string(m["text"] | "").find(needle) != std::string::npos && m["flex"].is<JsonObjectConst>()) {
+      std::string o; serializeJson(m["flex"], o); return o;
+    }
+  return std::string();
+}
+static bool has(const std::string& hay, const char* needle) { return hay.find(needle) != std::string::npos; }
 static int lineCount(const JsonDocument& log, const char* needle, const char* kind = nullptr) {
   int n = 0;
   for (JsonVariantConst m : log.as<JsonArrayConst>())
@@ -238,6 +247,12 @@ int main() {
   run(2.6);
 
   std::printf("[11] LINE OA: ส่งจากบอร์ดตรง (broadcast / ระบุผู้รับ / ตัวเลือก / ทดสอบ / สรุปรายวัน / กลับมาออนไลน์ / โควตา)\n");
+  {
+    CHECK(lineGaugePct(5, 5) == 50 && lineGaugePct(2.5f, 5) == 25 && lineGaugePct(40, 5) == 100 && lineGaugePct(-1, 5) == 0 && lineGaugePct(3, 0) == 0, "เกจ: มาตรฐานอยู่กลาง (50%), เกิน 2 เท่า = เต็ม, ค่าผิดปกติ = 0");
+    String th; for (int i = 0; i < 500; i++) th += "ก";
+    const String cl = lineClip(th, 380);
+    CHECK(cl.length() == 380 * 3 + 3 && cl.endsWith("…") && lineClip("สั้น", 380) == "สั้น", "altText ตัดที่ 380 ตัวอักษร (นับแบบ UTF-8 ไม่ตัดกลางตัวอักษร)");
+  }
   const std::string U1 = "U0123456789abcdef0123456789abcdef", G1 = "C0123456789abcdef0123456789abcdef";
   lineReset(); gLineHourStart = 0; gLineSkipped = 0;
   ownerPatch("{\"mode\":\"open\"}");
@@ -246,6 +261,12 @@ int main() {
   CHECK(lineCount(lg, "🚰 เปิดวาล์ว", "broadcast") == 1 && lineCount(lg, "สั่งงานจากเว็บ") == 1, "เปิดวาล์ว → broadcast ข้อความภาษาไทย");
   CHECK(lineCount(lg, "เวลา: ") == 1 && lineCount(lg, "วันนี้เปิดวาล์วแล้ว") == 1, "ข้อความมีเวลาและจำนวนครั้งวันนี้");
   CHECK(lastEvent("valve_open")["line_sent"] == "all", "เหตุการณ์บันทึก line_sent = all");
+  {
+    const std::string f = lineFlex(lg, "🚰 เปิดวาล์ว");
+    CHECK(!f.empty() && has(f, "\"type\":\"bubble\"") && has(f, "\"backgroundColor\":\"#1D4ED8\""), "ส่งเป็นการ์ด Flex (สั่งจากเว็บ → แถบสีฟ้า) และ LINE mock ตรวจโครงสร้างผ่าน");
+    CHECK(has(f, "เปิดวาล์วระบายน้ำ") && has(f, "\"text\":\"NTU\"") && has(f, "มาตรฐาน 5.0") && has(f, "วันนี้เปิดแล้ว"), "การ์ดเปิดวาล์ว: ตัวเลข NTU + เกจมาตรฐาน + จำนวนครั้งวันนี้");
+    CHECK(has(f, "\"width\":\"") && has(f, "\"offsetStart\":\"50%\"") && !has(f, "footer"), "เกจมีแถบ + ขีดมาตรฐานกลางเกจ · ไม่มี LINE_DASHBOARD_URL → ไม่มีปุ่ม");
+  }
   CHECK(dbReq("PATCH", "/devices/esp32-turbidity-01/ctrl", "{\"line_to\":{\"" + U1 + "\":\"สมชาย\",\"" + G1 + "\":\"กลุ่มฟาร์ม\"}}", out, adminTok) == 200, "ผู้ดูแลเพิ่มผู้รับ (User ID + Group ID)");
   run(2.6);
   CHECK(gLine.toN == 2, "บอร์ดรับรายชื่อผู้รับ 2 ราย");
@@ -257,6 +278,8 @@ int main() {
     if (std::string(m["text"] | "").find("ปิดวาล์ว") != std::string::npos) { if (m["to"] == U1) toU++; if (m["to"] == G1) toG++; }
   CHECK(toU == 1 && toG == 1, "ปิดวาล์ว → push ถึงผู้รับทั้ง 2 ราย");
   CHECK(lineCount(lg, "เปิดนาน: ") == 2, "ข้อความปิดวาล์วมีระยะเวลาที่เปิด");
+  { const std::string f = lineFlex(lg, "✅ ปิดวาล์ว");
+    CHECK(has(f, "ปิดวาล์วแล้ว") && has(f, "\"text\":\"เปิดนาน\"") && has(f, "ขุ่นสูงสุดระหว่างเปิด"), "การ์ดปิดวาล์ว: ช่องสรุปเวลาเปิด + ค่าสูงสุด"); }
   CHECK(lastEvent("valve_close")["line_sent"] == 2, "เหตุการณ์บันทึก line_sent = 2");
   JsonDocument stl = dbGet("/devices/esp32-turbidity-01/status");
   CHECK(stl["line"]["on"] == true && stl["line"]["to"] == 2 && stl["line"]["quota"] == 300 && stl["line"]["used"].as<int>() > 0, "status.line: เปิดใช้, ผู้รับ 2, โควตา 300 + ยอดใช้");
@@ -273,6 +296,7 @@ int main() {
   run(3);
   lg = lineLog();
   CHECK(lineCount(lg, "เซ็นเซอร์ความขุ่นผิดปกติ") == 2 && lineCount(lg, "กลับมาทำงานปกติ") == 2, "เซ็นเซอร์เสีย/กลับมาปกติ → แจ้งเสมอ (2 ผู้รับ)");
+  CHECK(has(lineFlex(lg, "เซ็นเซอร์ความขุ่นผิดปกติ"), "#B91C1C") && has(lineFlex(lg, "กลับมาทำงานปกติ"), "#047857"), "การ์ดเซ็นเซอร์เสีย = แถบแดง · กลับมาปกติ = แถบเขียว");
   ownerPatch("{\"alert_on_open\":true,\"alert_on_close\":true,\"mode\":\"auto\"}");
   run(2.6);
 
@@ -282,6 +306,7 @@ int main() {
   ctrl = dbGet("/devices/esp32-turbidity-01/ctrl");
   CHECK(ctrl["line_test_req"].isNull() && ctrl["line_test_result"] == "ok:2/2", "ปุ่มทดสอบ → ok:2/2");
   CHECK(lineCount(lineLog(), "ทดสอบการแจ้งเตือน") == 2, "ข้อความทดสอบถึงผู้รับ 2 ราย");
+  CHECK(has(lineFlex(lineLog(), "ทดสอบการแจ้งเตือน"), "2 ราย"), "การ์ดทดสอบแสดงจำนวนผู้รับ");
 
   std::printf("     สรุปประจำวัน\n");
   lineReset();
@@ -289,6 +314,8 @@ int main() {
   ownerPatch("{\"daily_summary_hour\":" + std::to_string(thaiHour) + "}");
   run(62);
   CHECK(lineCount(lineLog(), "📊 สรุปประจำวัน") == 2 && lineCount(lineLog(), "เปิดวาล์ววันนี้") == 2, "ถึงเวลาที่ตั้ง → ส่งสรุปประจำวัน");
+  { const std::string f = lineFlex(lineLog(), "📊 สรุปประจำวัน");
+    CHECK(has(f, "#4338CA") && has(f, "เวลาเปิดรวม") && has(f, "ต่ำสุด – สูงสุด") && has(f, "ความขุ่นเฉลี่ยวันนี้"), "การ์ดสรุปประจำวัน: ค่าเฉลี่ย + เกจ + ช่องสรุป 4 ช่อง"); }
   run(62);
   CHECK(lineCount(lineLog(), "📊 สรุปประจำวัน") == 2, "สรุปประจำวันส่งวันละครั้ง");
   ownerPatch("{\"daily_summary_hour\":18}");
@@ -300,6 +327,7 @@ int main() {
   sim::net_down = false;
   run(6);
   CHECK(lineCount(lineLog(), "📶 อุปกรณ์กลับมาออนไลน์") == 2 && lineCount(lineLog(), "ขาดการเชื่อมต่อประมาณ 1 นาที") == 2, "กลับมาออนไลน์ → แจ้งพร้อมระยะเวลาที่หลุด");
+  CHECK(has(lineFlex(lineLog(), "📶 อุปกรณ์กลับมาออนไลน์"), "บอร์ดควบคุมวาล์วเองตามปกติ"), "การ์ดกลับมาออนไลน์มีหมายเหตุ");
 
   std::printf("     โควตาหมด / token ผิด / เพดานต่อชั่วโมง\n");
   raw("POST", LINE_MOCK + "/__mode", "{\"quota_exceeded\":true}", out);

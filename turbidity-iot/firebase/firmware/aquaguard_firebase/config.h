@@ -62,6 +62,14 @@
 #ifndef LINE_MAX_VALVE_MSG_PER_HOUR
 #define LINE_MAX_VALVE_MSG_PER_HOUR 12
 #endif
+// รูปแบบแจ้งเตือน: 1 = การ์ด infographic (Flex Message) · 0 = ข้อความตัวอักษรแบบเดิม
+#ifndef LINE_USE_FLEX
+#define LINE_USE_FLEX 1
+#endif
+// ลิงก์หน้าเว็บ (เช่น https://xxxx.netlify.app) → ใส่ปุ่ม "เปิดแดชบอร์ด" ท้ายการ์ด · เว้นว่าง = ไม่มีปุ่ม
+#ifndef LINE_DASHBOARD_URL
+#define LINE_DASHBOARD_URL ""
+#endif
 // ขาดการเชื่อมต่อนานเกินเท่านี้ → เมื่อกลับมาออนไลน์ส่ง LINE แจ้ง
 #define OFFLINE_ALERT_MS        60000
 #define LINE_QUOTA_INTERVAL_MS  1800000  // อัปเดตจำนวนข้อความที่ใช้ไปทุก 30 นาที

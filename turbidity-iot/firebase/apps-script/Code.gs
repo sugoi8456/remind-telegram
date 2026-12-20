@@ -12,7 +12,7 @@
  *  และเป็น Webhook ของ LINE OA (Deploy เป็น Web app)
  *   - ผู้ใช้พิมพ์ "สมัคร <รหัส>" → เพิ่มเป็นผู้รับแจ้งเตือน (บันทึกใน ctrl/line_to ของ Firebase)
  *   - "ขอรับแจ้งเตือน" → ส่งคำขอให้ผู้ดูแลใน LINE อนุมัติ (ไม่ต้องรู้รหัส)
- *   - "ยกเลิก" → เลิกรับ · "สถานะ" → ตอบค่าปัจจุบัน
+ *   - "ยกเลิก" → เลิกรับ · "สถานะ" → ตอบค่าปัจจุบัน (การ์ด infographic)
  *   - ผู้ดูแลใน LINE ("ผู้ดูแล <ADMIN_CODE>" ในแชต 1:1): "รายชื่อ", "ลบ <เลข>", "อนุมัติ <เลข>",
  *     "ปฏิเสธ <เลข>", "รหัสสมัคร <ใหม่>|ปิด", "คำสั่ง" — ข้อมูลอยู่ใน devices/<id>/line_mgmt
  *  การควบคุมวาล์วไม่ผ่านสคริปต์นี้ — Apps Script หยุดทำงาน วาล์ว/เว็บ/แจ้งเตือนจากบอร์ดยังทำงานปกติ
@@ -35,6 +35,10 @@ const CONFIG = {
   ADMIN_CODE: '',
   // ไม่ส่งสถานะเกินกี่นาทีจึงแจ้ง "ขาดการเชื่อมต่อ"
   OFFLINE_ALERT_MIN: 3,
+  // ลิงก์หน้าเว็บ (เช่น https://xxxx.netlify.app) → การ์ดใน LINE มีปุ่ม "เปิดแดชบอร์ด" · ว่าง = ไม่มีปุ่ม
+  DASHBOARD_URL: '',
+  // รูปแบบข้อความ LINE: true = การ์ด infographic (Flex Message) · false = ข้อความตัวอักษร
+  LINE_FLEX: true,
   // ---- ปกติไม่ต้องแก้ (ใช้ตอนทดสอบ) ----
   AUTH_URL: 'https://identitytoolkit.googleapis.com',
   LINE_API_URL: 'https://api.line.me',
@@ -71,7 +75,9 @@ function setup() {
 /** ส่งข้อความทดสอบ LINE จากสคริปต์ (กด Run ในหน้า Apps Script) */
 function testLine() {
   const ctrl = fb_('GET', dev_('ctrl')).json || {};
-  const n = lineSend_('✅ ทดสอบจาก AquaGuard Hub (Google Apps Script)\nเวลา: ' + fmtThai_(Date.now()), ctrl);
+  const n = lineSend_('✅ ทดสอบจาก AquaGuard Hub (Google Apps Script)\nเวลา: ' + fmtThai_(Date.now()), ctrl,
+    { tone: 'info', title: '✅ ทดสอบจาก AquaGuard Hub', sub: 'การ์ดแจ้งเตือนจาก Google Apps Script ทำงานปกติ', when: fmtThai_(Date.now()),
+      rows: [['บอร์ด', cfg_('DEVICE_ID')], ['ผู้รับ', Object.keys(ctrl.line_to || {}).length ? Object.keys(ctrl.line_to).length + ' ราย' : 'เพื่อนทุกคน']] });
   console.log(`ส่งแล้ว ${n} ราย`);
   return n;
 }
@@ -122,7 +128,11 @@ function checkOffline_(st, getCtrl, props) {
       appendEvent_([fmtThai_(Date.now()), TYPE_TH.offline, `ไม่มีข้อมูลจากบอร์ด ${Math.round(age / 60000)} นาที`, st.ntu, '', '', '', '']);
       if (notify()) lineSend_(`📴 อุปกรณ์ขาดการเชื่อมต่อ\nได้รับข้อมูลล่าสุดเมื่อ ${fmtThai_(st.ts)} (${Math.round(age / 60000)} นาทีที่แล้ว)\n` +
         `สถานะวาล์วล่าสุด: ${st.valve ? 'เปิด' : 'ปิด'} · ความขุ่น ${st.ntu} NTU\n` +
-        '(บอร์ดยังควบคุมวาล์วเองได้แม้ไม่มีอินเทอร์เน็ต — ตรวจไฟ/เราเตอร์ที่หน้างาน)', getCtrl());
+        '(บอร์ดยังควบคุมวาล์วเองได้แม้ไม่มีอินเทอร์เน็ต — ตรวจไฟ/เราเตอร์ที่หน้างาน)', getCtrl(),
+        { tone: 'muted', title: '📴 อุปกรณ์ขาดการเชื่อมต่อ', sub: `ไม่มีข้อมูลจากบอร์ด ${Math.round(age / 60000)} นาที`, when: fmtThai_(Date.now()),
+          big: String(Math.round(age / 60000)), unit: 'นาที', bigNote: `ข้อมูลล่าสุดเมื่อ ${fmtThai_(st.ts)}`,
+          tiles: [['วาล์วล่าสุด', st.valve ? 'เปิด' : 'ปิด'], ['ความขุ่นล่าสุด', st.sensor_fault ? 'เซ็นเซอร์ผิดปกติ' : `${st.ntu} NTU`]],
+          note: 'บอร์ดยังควบคุมวาล์วเองได้แม้ไม่มีอินเทอร์เน็ต — ตรวจไฟ/เราเตอร์ Wi-Fi ที่หน้างาน' });
     }
     return true;
   }
@@ -130,7 +140,8 @@ function checkOffline_(st, getCtrl, props) {
     props.setProperty('offline_alerted', '0');
     appendEvent_([fmtThai_(Date.now()), TYPE_TH.online, '', st.ntu, '', '', '', '']);
     // บอร์ดที่ใส่ LINE token แจ้ง "กลับมาออนไลน์" เองอยู่แล้ว → สคริปต์แจ้งเฉพาะกรณีบอร์ดไม่ได้ใส่ token
-    if (!(st.line && st.line.on) && notify()) lineSend_(`📶 อุปกรณ์กลับมาออนไลน์\nความขุ่นปัจจุบัน ${st.ntu} NTU · วาล์ว${st.valve ? 'เปิด' : 'ปิด'}\nเวลา: ${fmtThai_(Date.now())}`, getCtrl());
+    if (!(st.line && st.line.on) && notify()) lineSend_(`📶 อุปกรณ์กลับมาออนไลน์\nความขุ่นปัจจุบัน ${st.ntu} NTU · วาล์ว${st.valve ? 'เปิด' : 'ปิด'}\nเวลา: ${fmtThai_(Date.now())}`, getCtrl(),
+      Object.assign(ntuCard_(st, 'info', '📶 อุปกรณ์กลับมาออนไลน์', 'บอร์ดส่งข้อมูลได้ตามปกติแล้ว'), { tiles: [['วาล์ว', st.valve ? 'เปิด' : 'ปิด'], ['โหมด', MODE_TH[st.mode] || '-']] }));
   }
   return false;
 }
@@ -244,10 +255,18 @@ function handleLineEvent_(ev) {
     if (!registered && !(src.userId && !isGroup && mgmt_().admins[src.userId])) return reply_(ev.replyToken, 'ดูสถานะได้หลังสมัครรับแจ้งเตือน — พิมพ์  สมัคร <รหัส>');
     const st = fb_('GET', dev_('status')).json || {};
     const online = st.ts && Date.now() - st.ts < 60000;
+    const thr = st.threshold_ntu ?? ctrl.threshold_ntu;
+    const card = ntuCard_(Object.assign({ threshold_ntu: thr }, st),
+      !online ? 'muted' : st.sensor_fault ? 'fault' : st.ntu > thr ? 'turbid' : 'clear',
+      '📟 สถานะ AquaGuard', `${online ? '🟢 ออนไลน์' : '🔴 ออฟไลน์'} · ${cfg_('DEVICE_ID')}`);
+    card.tiles = [['วาล์ว', st.valve ? 'เปิด' : 'ปิด'], ['โหมด', MODE_TH[st.mode] || st.mode || '-']];
+    if (st.valve && st.open_for_s) card.tiles.push(['เปิดมาแล้ว', fmtDur_(st.open_for_s)]);
+    if (typeof st.rssi === 'number') card.tiles.push(['สัญญาณ Wi-Fi', `${st.rssi} dBm`]);
+    card.rows = [['ข้อมูลล่าสุด', st.ts ? fmtThai_(st.ts) : '-']];
     return reply_(ev.replyToken, `📟 AquaGuard (${cfg_('DEVICE_ID')})\n` +
       `${online ? '🟢 ออนไลน์' : '🔴 ออฟไลน์'} · ข้อมูลล่าสุด ${st.ts ? fmtThai_(st.ts) : '-'}\n` +
-      `ความขุ่น: ${st.sensor_fault ? 'เซ็นเซอร์ผิดปกติ' : st.ntu + ' NTU'} (มาตรฐาน ${st.threshold_ntu ?? ctrl.threshold_ntu} NTU)\n` +
-      `วาล์ว: ${st.valve ? 'เปิด' : 'ปิด'} · โหมด: ${{ auto: 'อัตโนมัติ', open: 'บังคับเปิด', close: 'บังคับปิด' }[st.mode] || st.mode || '-'}`);
+      `ความขุ่น: ${st.sensor_fault ? 'เซ็นเซอร์ผิดปกติ' : st.ntu + ' NTU'} (มาตรฐาน ${thr} NTU)\n` +
+      `วาล์ว: ${st.valve ? 'เปิด' : 'ปิด'} · โหมด: ${MODE_TH[st.mode] || st.mode || '-'}`, card);
   }
   if (/^(ขอรับแจ้งเตือน|ขอสมัคร|request)$/i.test(text)) return requestAccess_(ev, src, id, isGroup, registered);
   if (!isGroup) reply_(ev.replyToken, 'คำสั่งที่ใช้ได้:\n• สมัคร <รหัส> — รับแจ้งเตือน\n• ขอรับแจ้งเตือน — ส่งคำขอให้ผู้ดูแลอนุมัติ\n• สถานะ — ดูค่าปัจจุบัน\n• ยกเลิก — หยุดรับแจ้งเตือน');
@@ -439,16 +458,102 @@ function line_(method, path, body) {
 }
 
 // ส่งตามรายชื่อผู้รับในหน้าเว็บ (ctrl/line_to) — ไม่มีรายชื่อ = ส่งถึงเพื่อนทุกคน (เหมือนบอร์ด)
-function lineSend_(text, ctrl) {
+function lineSend_(text, ctrl, card) {
   if (!lineOn_()) return 0;
-  const messages = [{ type: 'text', text: text.slice(0, 4900) }];
+  const messages = [message_(text, card)];
   const to = Object.keys((ctrl && ctrl.line_to) || {});
   if (!to.length) return line_('post', '/v2/bot/message/broadcast', { messages }).code === 200 ? 1 : 0;
   return to.filter((id) => line_('post', '/v2/bot/message/push', { to: id, messages }).code === 200).length;
 }
 
-function reply_(token, text) {
-  if (lineOn_()) line_('post', '/v2/bot/message/reply', { replyToken: token, messages: [{ type: 'text', text }] });
+function reply_(token, text, card) {
+  if (lineOn_()) line_('post', '/v2/bot/message/reply', { replyToken: token, messages: [message_(text, card)] });
+}
+
+// ข้อความ LINE: มีข้อมูลการ์ด + เปิด LINE_FLEX → การ์ด infographic (altText = ข้อความเดิม) · ไม่งั้นข้อความตัวอักษร
+function message_(text, card) {
+  const flexOn = cfg_('LINE_FLEX') !== false && String(cfg_('LINE_FLEX')) !== 'false';
+  if (!card || !flexOn) return { type: 'text', text: text.slice(0, 4900) };
+  const alt = [...text];
+  return { type: 'flex', altText: alt.length > 380 ? alt.slice(0, 380).join('') + '…' : text, contents: flexBubble_(card) };
+}
+
+// ---------- การ์ด Flex (ดีไซน์เดียวกับที่บอร์ดส่ง: line_flex.h) ----------
+const MODE_TH = { auto: 'อัตโนมัติ', open: 'บังคับเปิด', close: 'บังคับปิด' };
+const TONE = {
+  info:   ['#1D4ED8', '#DBEAFE'], turbid: ['#B45309', '#FEF3C7'], clear: ['#047857', '#D1FAE5'],
+  fault:  ['#B91C1C', '#FEE2E2'], muted:  ['#475569', '#F1F5F9'], summary: ['#4338CA', '#E0E7FF'],
+};
+const INK = '#0F172A', DIM = '#64748B';
+
+function fmtDur_(sec) {
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? `${h} ชม. ${m} นาที` : m ? `${m} นาที ${s} วินาที` : `${s} วินาที`;
+}
+function gaugePct_(v, thr) {
+  if (!(thr > 0) || !(v >= 0)) return 0;
+  return Math.min(100, Math.round(v / (2 * thr) * 100));
+}
+// การ์ดพื้นฐานจากสถานะบอร์ด: ตัวเลขความขุ่นใหญ่ + เกจเทียบมาตรฐาน
+function ntuCard_(st, tone, title, sub) {
+  const thr = Number(st.threshold_ntu) || 0;
+  const c = { tone, title, sub, when: fmtThai_(Date.now()) };
+  if (st.sensor_fault || typeof st.ntu !== 'number') { c.big = '—'; c.bigNote = st.sensor_fault ? 'เซ็นเซอร์ผิดปกติ' : 'ยังไม่มีข้อมูลความขุ่น'; return c; }
+  c.big = (Math.round(st.ntu * 10) / 10).toFixed(1); c.unit = 'NTU';
+  if (thr > 0) {
+    c.bigNote = `ความขุ่นล่าสุด · มาตรฐานไม่เกิน ${thr.toFixed(1)} NTU`;
+    c.gauge = gaugePct_(st.ntu, thr); c.gMid = `มาตรฐาน ${thr.toFixed(1)}`; c.gMax = (thr * 2).toFixed(1);
+  } else c.bigNote = 'ความขุ่นล่าสุด';
+  return c;
+}
+
+function flexBubble_(c) {
+  const [tone, soft] = TONE[c.tone] || TONE.info;
+  const txt = (text, size, color, extra) => Object.assign({ type: 'text', text: String(text || ' ') || ' ', size, color, wrap: true }, extra || {});
+  const box = (layout, contents, extra) => Object.assign({ type: 'box', layout, contents }, extra || {});
+  const head = [box('horizontal', [txt('AquaGuard', 'xs', '#FFFFFFCC', { weight: 'bold', flex: 0 })].concat(c.when ? [txt(c.when, 'xs', '#FFFFFFCC', { align: 'end' })] : [])),
+    txt(c.title, 'xl', '#FFFFFF', { weight: 'bold', margin: 'sm' })];
+  if (c.sub) head.push(txt(c.sub, 'sm', '#FFFFFFE6'));
+  const body = [];
+  if (c.big) {
+    const line = [txt(c.big, '4xl', tone, { weight: 'bold', flex: 0, wrap: false })];
+    if (c.unit) line.push(txt(c.unit, 'md', DIM, { flex: 0, margin: 'sm' }));
+    body.push(box('vertical', [box('baseline', line)].concat(c.bigNote ? [txt(c.bigNote, 'xs', DIM)] : [])));
+  }
+  if (typeof c.gauge === 'number' && c.gauge >= 0) {
+    const pct = Math.max(3, c.gauge);
+    body.push(box('vertical', [
+      box('vertical', [
+        box('vertical', [], { width: pct + '%', height: '12px', cornerRadius: '6px', backgroundColor: c.gauge > 50 ? '#D97706' : '#10B981' }),
+        box('vertical', [], { position: 'absolute', offsetStart: '50%', offsetTop: '0px', width: '3px', height: '12px', backgroundColor: INK }),
+      ], { height: '12px', cornerRadius: '6px', backgroundColor: '#E2E8F0' }),
+      box('horizontal', [txt('0', 'xxs', DIM, { flex: 1 }), txt(c.gMid, 'xxs', INK, { flex: 3, align: 'center', weight: 'bold' }), txt(c.gMax, 'xxs', DIM, { flex: 1, align: 'end' })]),
+    ], { spacing: 'xs' }));
+  }
+  if (c.tiles && c.tiles.length) {
+    const rows = [];
+    for (let i = 0; i < c.tiles.length; i += 2) {
+      const pair = c.tiles.slice(i, i + 2).map(([k, v]) => box('vertical', [txt(k, 'xxs', DIM), txt(v, 'md', INK, { weight: 'bold' })],
+        { flex: 1, paddingAll: '12px', cornerRadius: '12px', backgroundColor: soft }));
+      if (pair.length === 1) pair.push(box('vertical', [], { flex: 1 }));
+      rows.push(box('horizontal', pair, { spacing: 'sm' }));
+    }
+    body.push(box('vertical', rows, { spacing: 'sm' }));
+  }
+  if (c.rows && c.rows.length) {
+    body.push({ type: 'separator', color: '#E2E8F0' });
+    body.push(box('vertical', c.rows.map(([k, v]) => box('baseline', [txt(k, 'sm', DIM, { flex: 2 }), txt(v, 'sm', INK, { flex: 4 })], { spacing: 'md' })), { spacing: 'sm' }));
+  }
+  if (c.note) body.push(box('vertical', [txt(c.note, 'xs', DIM)], { paddingAll: '10px', cornerRadius: '10px', backgroundColor: '#F8FAFC' }));
+  const b = {
+    type: 'bubble', size: 'mega',
+    header: box('vertical', head, { backgroundColor: tone, paddingAll: '18px', spacing: 'xs' }),
+    body: box('vertical', body.length ? body : [txt(' ', 'xs', DIM)], { paddingAll: '18px', spacing: 'lg' }),
+  };
+  const url = String(cfg_('DASHBOARD_URL') || '');
+  if (/^https:\/\//.test(url)) b.footer = box('vertical', [{ type: 'button', style: 'primary', height: 'sm', color: tone, action: { type: 'uri', label: 'เปิดแดชบอร์ด', uri: url } }], { paddingAll: '12px' });
+  return b;
 }
 
 function displayName_(src) {

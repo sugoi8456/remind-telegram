@@ -185,6 +185,8 @@ const replies = () => lineLog().filter((m) => m.kind === 'reply').map((m) => m.t
   S.api.tick();
   let ll = lineLog();
   check(ll.length === 1 && ll[0].kind === 'broadcast' && ll[0].text.includes('📴 อุปกรณ์ขาดการเชื่อมต่อ') && ll[0].text.includes('5 นาทีที่แล้ว') && ll[0].text.includes('วาล์วล่าสุด: เปิด'), 'บอร์ดเงียบ 5 นาที → แจ้ง LINE (broadcast)');
+  { const f = JSON.stringify(ll[0].flex || {});
+    check(ll[0].flex && f.includes('"backgroundColor":"#475569"') && f.includes('"text":"นาที"') && f.includes('วาล์วล่าสุด') && f.includes('8.4 NTU'), 'แจ้งขาดการเชื่อมต่อเป็นการ์ด Flex (แถบเทา · นาทีที่หลุด · วาล์ว/ความขุ่นล่าสุด) — LINE mock ตรวจโครงสร้างผ่าน'); }
   check(owner('GET', `devices/${DEV}/hub`).json.offline === true, 'hub.offline = true (หน้าเว็บแสดงได้)');
   S.api.tick();
   check(lineLog().length === 1, 'ไม่แจ้งซ้ำทุกนาที');
@@ -218,6 +220,8 @@ const replies = () => lineLog().filter((m) => m.kind === 'reply').map((m) => m.t
   check(owner('GET', `devices/${DEV}/ctrl/line_to/${G1}`).json === 'กลุ่มฟาร์มทดสอบ', 'สมัครในกลุ่ม → เพิ่ม Group ID ชื่อกลุ่ม');
   webhook(S.api, [msg('สถานะ', { type: 'user', userId: U1 })]);
   check(/🟢 ออนไลน์/.test(replies().at(-1)) && /ความขุ่น: .* NTU/.test(replies().at(-1)) && /วาล์ว: ปิด/.test(replies().at(-1)), 'พิมพ์ "สถานะ" → ตอบค่าปัจจุบัน');
+  { const f = JSON.stringify(lineLog().filter((m) => m.kind === 'reply').at(-1).flex || {});
+    check(f.includes('สถานะ AquaGuard') && f.includes('"text":"NTU"') && f.includes('offsetStart') && f.includes('"text":"วาล์ว"'), 'ตอบ "สถานะ" เป็นการ์ด: ตัวเลข NTU + เกจมาตรฐาน + ช่องวาล์ว/โหมด'); }
   webhook(S.api, [msg('สถานะ', { type: 'user', userId: U2 })]);
   check(replies().at(-1)?.includes('ดูสถานะได้หลังสมัคร'), 'ยังไม่สมัคร → ไม่บอกสถานะ');
   const nRep = replies().length;
@@ -307,6 +311,12 @@ const replies = () => lineLog().filter((m) => m.kind === 'reply').map((m) => m.t
   console.log('[7] testLine() + ไม่ใส่ token / รหัสสมัคร');
   lineReset();
   check(S.api.testLine() === 1 && lineLog()[0].text.includes('ทดสอบจาก AquaGuard Hub'), 'testLine() ส่งถึงกลุ่มที่สมัครไว้');
+  { const Txt = loadScript({ ...PROPS, LINE_FLEX: 'false' });
+    lineReset(); Txt.api.testLine();
+    check(lineLog()[0] && !lineLog()[0].flex && lineLog()[0].text.includes('ทดสอบจาก AquaGuard Hub'), 'LINE_FLEX = false → ส่งข้อความตัวอักษรแบบเดิม');
+    const Btn = loadScript({ ...PROPS, DASHBOARD_URL: 'https://aquaguard-demo.netlify.app' });
+    lineReset(); Btn.api.testLine();
+    check(JSON.stringify(lineLog()[0].flex).includes('"uri":"https://aquaguard-demo.netlify.app"'), 'ตั้ง DASHBOARD_URL → การ์ดมีปุ่ม "เปิดแดชบอร์ด"'); }
   const NoLine = loadScript({ ...PROPS, LINE_CHANNEL_ACCESS_TOKEN: '', REGISTER_CODE: '' });
   lineReset();
   owner('PATCH', `devices/${DEV}/status`, { ts: Date.now() - 5 * 60000 });

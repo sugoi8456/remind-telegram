@@ -23,3 +23,5 @@
 //   LINE Developers → channel ของ OA → Messaging API → Channel access token (long-lived) → Issue
 //   ค่านี้อยู่บนบอร์ดเท่านั้น ไม่ถูกส่งขึ้น Firebase/หน้าเว็บ · วิธีตั้งค่า: FIREBASE-GUIDE.md ขั้นที่ 9
 #define LINE_CHANNEL_ACCESS_TOKEN ""
+// ลิงก์หน้าเว็บบน Netlify (ไม่บังคับ) → การ์ดแจ้งเตือนใน LINE จะมีปุ่ม "เปิดแดชบอร์ด"
+#define LINE_DASHBOARD_URL ""

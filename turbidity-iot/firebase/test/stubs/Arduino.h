@@ -74,6 +74,9 @@ class String {
   bool startsWith(const String& p) const { return startsWith(p.c_str()); }
   bool endsWith(const char* p) const { size_t n = std::strlen(p); return s_.size() >= n && s_.compare(s_.size() - n, n, p) == 0; }
   int indexOf(const char* p) const { size_t i = s_.find(p); return i == std::string::npos ? -1 : (int)i; }
+  int indexOf(char c, unsigned from = 0) const { size_t i = s_.find(c, from); return i == std::string::npos ? -1 : (int)i; }
+  String substring(unsigned from) const { return from >= s_.size() ? String() : String(s_.substr(from)); }
+  String substring(unsigned from, unsigned to) const { if (to > s_.size()) to = s_.size(); return from >= to ? String() : String(s_.substr(from, to - from)); }
   bool operator==(const char* o) const { return s_ == o; }
   bool operator==(const String& o) const { return s_ == o.s_; }
   bool operator!=(const String& o) const { return s_ != o.s_; }
