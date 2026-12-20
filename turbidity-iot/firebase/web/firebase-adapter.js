@@ -20,6 +20,11 @@
   const dayKey = (ms) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);   // วันที่ตามเวลาไทย
   const path = (p) => `devices/${DEV}/${p}`;
   const r1 = (v) => (v == null ? null : +(+v).toFixed(1));
+  // ผู้ดูแลระบบเพิ่มด้วยอีเมล: คีย์ใน admin_invites = อีเมลตัวเล็ก แทน "." ด้วย "," (Firebase ห้ามใช้ "." ในคีย์)
+  const emailKey = (e) => String(e || '').trim().toLowerCase().replace(/\./g, ',');
+  const EMAIL_RE = /^[^@\s#$\[\]\/]+@[^@\s#$\[\]\/]+\.[^@\s#$\[\]\/]+$/;
+  const INVITE_DAYS = 7;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------------------------------------------------------------- หน้าล็อกอิน / ส่วนเสริม UI
   const css = `
@@ -48,7 +53,15 @@
   .fb-mgmt li{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
   .fb-mgmt li span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
   .fb-mgmt li button{flex:none;font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;cursor:pointer}
-  .fb-mgmt li button.ok{background:rgba(52,199,89,.25);border-color:rgba(52,199,89,.5)}`;
+  .fb-mgmt li button.ok{background:rgba(52,199,89,.25);border-color:rgba(52,199,89,.5)}
+  .fb-links{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+  .fb-link{background:none;border:0;padding:6px 0;font:inherit;font-size:14px;color:#a9d4ff;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .fb-ok{color:#8ff0b0;font-size:14px}
+  .fb-card .fb-mail{font-weight:600;overflow-wrap:anywhere}
+  .fb-tag{flex:none;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(52,199,89,.25)}
+  .fb-mgmt li small{display:block;opacity:.75;font-size:12px}
+  .fb-mgmt li .fb-tag{flex:none}
+  .fb-mgmt li.fb-inv{flex-wrap:wrap}.fb-mgmt li.fb-inv>span{flex:1 1 100%}`;
 
   function el(tag, attrs = {}, ...kids) {
     const e = document.createElement(tag);
@@ -75,13 +88,105 @@
       logoImg(),
       el('h2', {}, 'AquaGuard'),
       el('p', { class: 'muted small' }, 'เข้าสู่ระบบเพื่อดูสถานะและสั่งเปิด–ปิดวาล์ว ใช้ได้ทั้ง Wi‑Fi และ 4G/5G'),
-      el('label', {}, 'อีเมล', email), el('label', {}, 'รหัสผ่าน', pw), err, btn);
+      el('label', {}, 'อีเมล', email), el('label', {}, 'รหัสผ่าน', pw), err, btn,
+      el('div', { class: 'fb-links' },
+        el('button', { type: 'button', class: 'fb-link', id: 'fbGoRegister', onclick: () => showGate(registerForm(email.value.trim())) }, 'ลงทะเบียนผู้ดูแล (ได้รับเชิญทางอีเมล)'),
+        el('button', { type: 'button', class: 'fb-link', id: 'fbForgot', onclick: async () => {
+          err.className = 'fb-err';
+          if (!EMAIL_RE.test(email.value.trim())) { err.textContent = 'ใส่อีเมลของบัญชีก่อน แล้วกด "ลืมรหัสผ่าน"'; return; }
+          try {
+            await fb.m.sendPasswordResetEmail(fb.auth, email.value.trim());
+            err.className = 'fb-ok'; err.textContent = `ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่ ${email.value.trim()} แล้ว (ถ้ามีบัญชีนี้) — ดูในโฟลเดอร์สแปมด้วย`;
+          } catch (x) { err.textContent = authMsg(x); }
+        } }, 'ลืมรหัสผ่าน')));
     form.onsubmit = async (e) => {
-      e.preventDefault(); err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังเข้าสู่ระบบ…';
+      e.preventDefault(); err.className = 'fb-err'; err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังเข้าสู่ระบบ…';
       try { await fb.m.signInWithEmailAndPassword(fb.auth, email.value.trim(), pw.value); }
       catch (x) { err.textContent = authMsg(x); btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ'; }
     };
     return [form];
+  }
+
+  // ลงทะเบียนผู้ดูแลด้วยอีเมลที่ได้รับเชิญ → สร้างบัญชี → ยืนยันอีเมล → ได้สิทธิ์อัตโนมัติ (onUser)
+  function registerForm(prefill = '') {
+    const email = el('input', { type: 'email', name: 'email', autocomplete: 'username', required: '', inputmode: 'email' });
+    email.value = prefill;
+    const pw = el('input', { type: 'password', name: 'new-password', autocomplete: 'new-password', required: '', minlength: '8' });
+    const pw2 = el('input', { type: 'password', name: 'confirm-password', autocomplete: 'new-password', required: '', minlength: '8' });
+    const err = el('p', { class: 'fb-err', role: 'alert' });
+    const btn = el('button', { class: 'btn btn-primary', type: 'submit' }, 'ลงทะเบียน');
+    const form = el('form', { class: 'fb-card glass', id: 'fbRegister' },
+      logoImg(),
+      el('h2', {}, 'ลงทะเบียนผู้ดูแลระบบ'),
+      el('p', { class: 'muted small' }, `ใช้อีเมลที่ผู้ดูแลเพิ่มไว้ใน ตั้งค่า → ผู้ดูแลระบบ (คำเชิญมีอายุ ${INVITE_DAYS} วัน) · ระบบจะส่งลิงก์ยืนยันไปที่อีเมลนี้`),
+      el('label', {}, 'อีเมลที่ได้รับเชิญ', email), el('label', {}, 'ตั้งรหัสผ่าน (อย่างน้อย 8 ตัว)', pw), el('label', {}, 'ยืนยันรหัสผ่าน', pw2), err, btn,
+      el('div', { class: 'fb-links' }, el('button', { type: 'button', class: 'fb-link', onclick: () => showGate(loginForm()) }, '← กลับไปหน้าเข้าสู่ระบบ')));
+    form.onsubmit = async (e) => {
+      e.preventDefault(); err.textContent = '';
+      const em = email.value.trim();
+      if (!EMAIL_RE.test(em)) { err.textContent = 'รูปแบบอีเมลไม่ถูกต้อง'; return; }
+      if (em.toLowerCase().endsWith(DEVICE_DOMAIN)) { err.textContent = 'อีเมลนี้สงวนไว้สำหรับบอร์ด'; return; }
+      if (pw.value.length < 8) { err.textContent = 'รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร'; return; }
+      if (pw.value !== pw2.value) { err.textContent = 'รหัสผ่านทั้งสองช่องไม่ตรงกัน'; return; }
+      btn.disabled = true; btn.textContent = 'กำลังลงทะเบียน…';
+      try { S.justRegistered = true; await fb.m.createUserWithEmailAndPassword(fb.auth, em, pw.value); }
+      catch (x) {
+        S.justRegistered = false;
+        const c = x?.code || '';
+        err.textContent = /email-already-in-use/.test(c) ? 'อีเมลนี้มีบัญชีอยู่แล้ว — กลับไปหน้าเข้าสู่ระบบแล้วล็อกอินด้วยรหัสเดิม (ได้รับเชิญแล้วจะได้สิทธิ์อัตโนมัติ · ลืมรหัสกด "ลืมรหัสผ่าน")'
+          : /weak-password/.test(c) ? 'รหัสผ่านง่ายเกินไป'
+          : /admin-restricted/.test(c) ? 'ระบบปิดการสมัครเองไว้ — ให้ผู้ดูแลเปิด Firebase → Authentication → Settings → Enable create (sign-up) หรือสร้างบัญชีให้ที่แท็บ Users แล้วล็อกอินตามปกติ'
+          : /operation-not-allowed/.test(c) ? 'โปรเจกต์ Firebase ยังไม่เปิดการล็อกอินด้วยอีเมล (Authentication → Sign-in method → Email/Password)'
+          : authMsg(x);
+        btn.disabled = false; btn.textContent = 'ลงทะเบียน';
+      }
+    };
+    return [form];
+  }
+
+  // ยืนยันอีเมล (กันคนอื่นใช้อีเมลที่ได้รับเชิญแทนเจ้าของจริง)
+  function verifyCard(user, autoSent) {
+    const msg = el('p', { class: autoSent ? 'fb-ok' : 'fb-err', role: 'status' }, autoSent ? 'ส่งลิงก์ยืนยันแล้ว' : '');
+    const done = el('button', { class: 'btn btn-primary', type: 'button', id: 'fbVerified' }, 'ยืนยันแล้ว — เข้าสู่ระบบ');
+    done.onclick = async () => {
+      msg.className = 'fb-err'; msg.textContent = ''; done.disabled = true;
+      try {
+        await fb.m.reload(user);
+        if (!user.emailVerified) { msg.textContent = 'ยังไม่ได้ยืนยัน — เปิดลิงก์ในอีเมลก่อน แล้วกดอีกครั้ง'; done.disabled = false; return; }
+        await onUser(user);
+      } catch (x) { msg.textContent = authMsg(x); done.disabled = false; }
+    };
+    const resend = el('button', { class: 'btn btn-glass', type: 'button', id: 'fbResend', onclick: async () => {
+      try { await sendVerify(user); msg.className = 'fb-ok'; msg.textContent = 'ส่งลิงก์ยืนยันอีกครั้งแล้ว'; }
+      catch (x) { msg.className = 'fb-err'; msg.textContent = /too-many/.test(x?.code || '') ? 'ส่งถี่เกินไป — รอสักครู่แล้วลองใหม่' : authMsg(x); }
+    } }, 'ส่งลิงก์อีกครั้ง');
+    return [el('div', { class: 'fb-card glass', id: 'fbVerify' }, logoImg(), el('h2', {}, 'ยืนยันอีเมล'),
+      el('p', { class: 'muted small' }, 'ระบบส่งลิงก์ยืนยันไปที่'), el('p', { class: 'fb-mail' }, user.email),
+      el('p', { class: 'muted small' }, 'เปิดอีเมล (ดูในโฟลเดอร์สแปมด้วย) กดลิงก์ยืนยัน แล้วกลับมากดปุ่มด้านล่าง — ถ้าอีเมลนี้ได้รับเชิญเป็นผู้ดูแล ระบบจะให้สิทธิ์ทันที'),
+      msg, done, resend,
+      el('button', { class: 'btn btn-glass', type: 'button', onclick: () => fb.m.signOut(fb.auth) }, 'ออกจากระบบ'))];
+  }
+  async function sendVerify(user) {
+    await fb.m.sendEmailVerification(user);
+    sessionStorage.setItem('aqVerify:' + user.uid, String(Date.now()));
+  }
+
+  // รับคำเชิญ: เพิ่มตัวเองใน admins + ลบคำเชิญ + บันทึกอีเมล (กฎฐานข้อมูลตรวจว่ามีคำเชิญของอีเมลที่ยืนยันแล้ว)
+  async function claimInvite(user) {
+    const { ref, get, update, serverTimestamp } = fb.m;
+    const key = emailKey(user.email);
+    try { await user.getIdToken(true); } catch { /* ใช้ token เดิม */ }
+    for (let i = 0; i < 4; i++) {                 // รอให้ฐานข้อมูลได้ token ใหม่ (email_verified)
+      try {
+        const inv = (await get(ref(fb.db, `admin_invites/${key}`))).val();
+        if (!inv) return 'none';
+        if (!(inv.ts > Date.now() - INVITE_DAYS * 86400e3)) return 'expired';
+        await update(ref(fb.db), { [`admins/${user.uid}`]: true, [`admin_invites/${key}`]: null,
+          [`admin_profiles/${user.uid}`]: { email: user.email, ts: serverTimestamp(), invited_by: String(inv.by || '') } });
+        return 'ok';
+      } catch { await sleep(700 * (i + 1)); }
+    }
+    return 'none';
   }
 
   function authMsg(x) {
@@ -125,6 +230,21 @@
         el('p', { class: 'muted small' }, 'User ID ของตัวเอง: LINE Developers → channel ของ OA → Basic settings → Your user ID · ' +
           'ข้อความส่งจากบอร์ดโดยตรง (Channel access token อยู่ใน secrets.h ของบอร์ด ไม่อยู่บนเว็บ)'));
     }
+    // ผู้ดูแลระบบ: เชิญด้วยอีเมล (ในหน้าตั้งค่า ก่อนส่วนคาลิเบรต)
+    const calib = document.getElementById('btnCalib')?.closest('fieldset');
+    if (calib) {
+      const mail = el('input', { type: 'email', id: 'fbAdminEmail', placeholder: 'อีเมลผู้ดูแลคนใหม่', autocomplete: 'off', inputmode: 'email', spellcheck: 'false' });
+      const add = el('button', { type: 'button', class: 'btn btn-glass', id: 'fbAdminAdd' }, 'เพิ่มผู้ดูแล');
+      const go = async () => {
+        try { const em = await inviteAdmin(mail.value); mail.value = ''; window.toast?.(`เชิญ ${em} แล้ว — กด "คัดลอกคำเชิญ" ส่งให้เขา`); }
+        catch (x) { window.toast?.(x.message); }
+      };
+      add.onclick = go;
+      mail.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+      calib.before(el('fieldset', { id: 'fbAdmins' }, el('legend', {}, 'ผู้ดูแลระบบ (เข้าเว็บนี้)'),
+        el('p', { class: 'muted small' }, `เพิ่มด้วยอีเมล → ผู้ได้รับเชิญเปิดเว็บนี้ กด "ลงทะเบียนผู้ดูแล" ใช้อีเมลนั้น แล้วกดลิงก์ยืนยันในอีเมล → ได้สิทธิ์ทันที (คำเชิญมีอายุ ${INVITE_DAYS} วัน · ถ้ามีบัญชีอยู่แล้วแค่ล็อกอินตามปกติ)`),
+        el('div', { class: 'fb-addrecip' }, mail, add), el('div', { class: 'fb-mgmt', id: 'fbAdminList' })));
+    }
     // ผู้ใช้ที่ล็อกอิน + ออกจากระบบ
     const top = document.querySelector('.top-right');
     if (top) {
@@ -155,6 +275,7 @@
         const [h, p] = window.AQ_EMULATOR.db.split(':'); D.connectDatabaseEmulator(db, h, +p);
       }
       await U.setPersistence(auth, U.browserLocalPersistence);    // จำการล็อกอินไว้ในมือถือ
+      auth.languageCode = 'th';                                    // อีเมลยืนยัน/ตั้งรหัสผ่านใหม่เป็นภาษาไทย
     } catch (x) {
       showGate(messageCard('โหลด Firebase ไม่สำเร็จ', `ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ (${x.message || x})`));
       return;
@@ -167,6 +288,7 @@
 
   async function onUser(user) {
     unsub.forEach((u) => u()); unsub = [];
+    S.admins = {}; S.admin_profiles = null; S.admin_invites = {};
     S.user = user; S.isAdmin = false; S.status = null; S.ctrl = null; S.hub = null; S.mgmt = {}; S.events = []; S.daily = {}; S.live = [];
     const who = document.getElementById('fbUser');
     if (!user) {
@@ -190,8 +312,26 @@
       return;
     }
     if (!S.isAdmin && !isDevice) {
-      showGate(messageCard('บัญชีนี้ยังไม่มีสิทธิ์', `${user.email} ยังไม่ได้เป็นผู้ดูแลระบบ — ให้ผู้ดูแลเพิ่ม UID ${user.uid} ใน admins ของ Realtime Database`, true));
-      return;
+      if (!user.emailVerified) {
+        // ยังไม่ยืนยันอีเมล → ส่งลิงก์ให้อัตโนมัติ (ครั้งเดียวต่อการเปิดหน้า) แล้วรอผู้ใช้กดยืนยัน
+        let sent = false;
+        if (S.justRegistered || !sessionStorage.getItem('aqVerify:' + user.uid)) { try { await sendVerify(user); sent = true; } catch { /* ให้กดส่งเอง */ } }
+        S.justRegistered = false;
+        if (fb.auth.currentUser !== user) return;
+        showGate(verifyCard(user, sent));
+        return;
+      }
+      const r = await claimInvite(user);
+      if (fb.auth.currentUser !== user) return;
+      if (r !== 'ok') {
+        const why = r === 'expired' ? `คำเชิญของ ${user.email} หมดอายุแล้ว (เกิน ${INVITE_DAYS} วัน)` : `${user.email} ยังไม่ได้รับเชิญเป็นผู้ดูแลระบบ`;
+        const card = messageCard('บัญชีนี้ยังไม่มีสิทธิ์', `${why} — ให้ผู้ดูแลเปิด ตั้งค่า → ผู้ดูแลระบบ → เพิ่มอีเมลนี้ แล้วกด "ลองอีกครั้ง"`, true);
+        card[0].lastChild.before(el('button', { class: 'btn btn-primary', type: 'button', id: 'fbRetry', onclick: () => onUser(user) }, 'ลองอีกครั้ง'));
+        showGate(card);
+        return;
+      }
+      S.isAdmin = true;
+      setTimeout(() => window.toast?.('ได้รับสิทธิ์ผู้ดูแลระบบแล้ว'), 800);
     }
     hideGate();
     subscribe();
@@ -215,6 +355,10 @@
     sub(ref(fb.db, path('daily')), 'daily', (s) => { S.daily = s.val() || {}; });
     unsub.push(onValue(ref(fb.db, path('hub')), (s) => { S.hub = s.val(); }, () => {}));
     unsub.push(onValue(ref(fb.db, path('line_mgmt')), (s) => { S.mgmt = s.val() || {}; renderMgmt(); }, () => {}));
+    if (S.isAdmin) {
+      for (const k of ['admins', 'admin_profiles', 'admin_invites'])
+        unsub.push(onValue(ref(fb.db, k), (s) => { S[k] = s.val() || {}; renderAdmins(); if (k === 'admin_profiles') saveProfile(); }, () => {}));
+    }
     sub(query(ref(fb.db, path('events')), orderByChild('ts'), limitToLast(60)), 'events', (s) => {
       const rows = []; s.forEach((c) => { rows.push({ id: c.key, ...c.val() }); });
       S.events = rows.sort((a, b) => b.ts - a.ts);
@@ -487,6 +631,74 @@
     const { ref, remove } = fb.m;
     await withTimeout(remove(ref(fb.db, path(p))), 10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
     window.toast?.(msg);
+  }
+
+  // ---------------------------------------------------------------- ผู้ดูแลระบบ (เพิ่มด้วยอีเมล)
+  function saveProfile() {
+    const u = S.user, p = S.admin_profiles;
+    if (!u || !S.isAdmin || !p || (p[u.uid] && p[u.uid].email === u.email)) return;
+    const { ref, set, serverTimestamp } = fb.m;
+    set(ref(fb.db, `admin_profiles/${u.uid}`), { email: u.email, ts: serverTimestamp() }).catch(() => {});
+  }
+  async function inviteAdmin(raw) {
+    needAdmin();
+    const email = String(raw || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 100) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
+    if (email.endsWith(DEVICE_DOMAIN)) throw new Error('อีเมลนี้สงวนไว้สำหรับบอร์ด');
+    if (Object.values(S.admin_profiles || {}).some((p) => String(p.email).toLowerCase() === email)) throw new Error('อีเมลนี้เป็นผู้ดูแลอยู่แล้ว');
+    if (Object.keys(S.admin_invites || {}).length >= 20 && !(S.admin_invites || {})[emailKey(email)]) throw new Error('คำเชิญค้างครบ 20 รายการ — ยกเลิกบางรายการก่อน');
+    const { ref, set, serverTimestamp } = fb.m;
+    await withTimeout(set(ref(fb.db, `admin_invites/${emailKey(email)}`), { email, by: S.user.uid, ts: serverTimestamp() }), 10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
+    return email;
+  }
+  async function removeAdmin(uid) {
+    needAdmin();
+    if (uid === S.user.uid) throw new Error('ถอนสิทธิ์ตัวเองไม่ได้ — ให้ผู้ดูแลคนอื่นทำ');
+    const { ref, update } = fb.m;
+    await withTimeout(update(ref(fb.db), { [`admins/${uid}`]: null, [`admin_profiles/${uid}`]: null }), 10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
+  }
+  async function revokeInvite(key) {
+    needAdmin();
+    const { ref, remove } = fb.m;
+    await withTimeout(remove(ref(fb.db, `admin_invites/${key}`)), 10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต');
+  }
+  const siteUrl = () => location.origin + location.pathname;
+  function inviteText(email) {
+    return `คุณได้รับเชิญเป็นผู้ดูแลระบบ AquaGuard\n1) เปิด ${siteUrl()}\n2) กด "ลงทะเบียนผู้ดูแล" แล้วใช้อีเมล ${email}\n3) กดลิงก์ยืนยันในอีเมลภายใน ${INVITE_DAYS} วัน`;
+  }
+  async function copyInvite(email) {
+    const text = inviteText(email);
+    try { await navigator.clipboard.writeText(text); window.toast?.('คัดลอกข้อความเชิญแล้ว — ส่งทาง LINE/อีเมลให้ผู้ได้รับเชิญ'); }
+    catch { if (navigator.share) navigator.share({ text }).catch(() => {}); else window.prompt('คัดลอกข้อความนี้ส่งให้ผู้ได้รับเชิญ', text); }
+  }
+  function renderAdmins() {
+    const box = document.getElementById('fbAdminList');
+    if (!box || !S.isAdmin) return;
+    const adm = S.admins || {}, prof = S.admin_profiles || {}, inv = S.admin_invites || {};
+    const act = (label, cls, fn) => el('button', { type: 'button', class: cls || '', onclick: async () => { try { await fn(); } catch (x) { window.toast?.(x.message); } } }, label);
+    const fmtD = (ms) => new Date(ms).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+    const uids = Object.keys(adm).filter((u) => adm[u] === true)
+      .sort((a, b) => (a === S.user.uid ? -1 : b === S.user.uid ? 1 : String(prof[a]?.email || '~').localeCompare(String(prof[b]?.email || '~'))));
+    const kids = [el('h4', {}, `ผู้ดูแลระบบ (${uids.length})`), el('ul', {}, ...uids.map((u) => {
+      const p = prof[u];
+      const name = el('span', {}, p ? p.email : `บัญชีไม่มีอีเมลในรายชื่อ · UID ${u.slice(0, 8)}…`,
+        p ? '' : el('small', {}, 'เช่น บัญชีของ Apps Script หรือผู้ดูแลที่ยังไม่ได้เข้าเว็บ'));
+      return el('li', { 'data-uid': u }, name, u === S.user.uid ? el('span', { class: 'fb-tag' }, 'คุณ')
+        : act('ถอนสิทธิ์', '', async () => {
+          if (!window.confirm(`ถอนสิทธิ์ผู้ดูแล ${p ? p.email : 'UID ' + u}?${p ? '' : '\n(ถ้าเป็นบัญชีของ Apps Script สคริปต์จะใช้งานไม่ได้)'}`)) return;
+          await removeAdmin(u); window.toast?.('ถอนสิทธิ์ผู้ดูแลแล้ว');
+        }));
+    }))];
+    const keys = Object.keys(inv).sort((a, b) => (inv[b].ts || 0) - (inv[a].ts || 0));
+    if (keys.length) {
+      kids.push(el('h4', {}, `คำเชิญที่รอลงทะเบียน (${keys.length})`), el('ul', {}, ...keys.map((k) => {
+        const i = inv[k], left = Math.ceil(((i.ts || 0) + INVITE_DAYS * 86400e3 - now()) / 86400e3);
+        return el('li', { 'data-invite': k, class: 'fb-inv' }, el('span', {}, i.email, el('small', {}, `เชิญเมื่อ ${fmtD(i.ts)} · ${left > 0 ? `เหลือ ${left} วัน` : 'หมดอายุแล้ว — เชิญใหม่ได้'}`)),
+          act('คัดลอกคำเชิญ', 'ok', () => copyInvite(i.email)),
+          act('ยกเลิก', '', async () => { await revokeInvite(k); window.toast?.('ยกเลิกคำเชิญแล้ว'); }));
+      })));
+    }
+    box.replaceChildren(...kids);
   }
 
   async function lineTest() {
