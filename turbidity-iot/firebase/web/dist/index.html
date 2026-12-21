@@ -619,7 +619,7 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
 
   sessionStorage.setItem('adminPw', 'firebase'); // สิทธิ์ผู้ดูแลมาจากการล็อกอิน Firebase แทนรหัสผ่าน
 
-  const S = { user: null, isAdmin: false, status: null, ctrl: null, hub: null, events: [], daily: {}, offset: 0, live: [] };
+  const S = { user: null, isAdmin: false, visitor: false, publicView: null, status: null, ctrl: null, hub: null, events: [], daily: {}, offset: 0, live: [] };
   let fb = null;                                 // { db, auth, m: ฟังก์ชันจาก SDK }
   let unsub = [];
   let readyResolve; let ready = new Promise((r) => (readyResolve = r));
@@ -633,6 +633,11 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
   const EMAIL_RE = /^[^@\s#$\[\]\/]+@[^@\s#$\[\]\/]+\.[^@\s#$\[\]\/]+$/;
   const INVITE_DAYS = 7;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // ผู้เข้าชม (ไม่ต้องล็อกอิน): อ่านได้เฉพาะค่าที่กฎฐานข้อมูลเปิดไว้เมื่อผู้ดูแลเปิด devices/<id>/public_view
+  const PUBLIC_CTRL = ['threshold_ntu', 'open_delay_s', 'close_delay_s', 'max_open_s', 'clean_voltage', 'mode'];
+  const VISIT_MIN = 1440;                        // ผู้เข้าชมดูกราฟย้อนหลังได้ 24 ชม.
+  const VISIT_ROWS = 4500;                       // กฎ: ผู้เข้าชมดึงประวัติได้ครั้งละไม่เกิน 4500 จุด (บันทึกทุก 20 วิ ≈ 25 ชม.)
+  let pvKnown; const pvReady = new Promise((r) => (pvKnown = r));
 
   // ---------------------------------------------------------------- หน้าล็อกอิน / ส่วนเสริม UI
   const css = `
@@ -669,7 +674,19 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
   .fb-tag{flex:none;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(52,199,89,.25)}
   .fb-mgmt li small{display:block;opacity:.75;font-size:12px}
   .fb-mgmt li .fb-tag{flex:none}
-  .fb-mgmt li.fb-inv{flex-wrap:wrap}.fb-mgmt li.fb-inv>span{flex:1 1 100%}`;
+  .fb-mgmt li.fb-inv{flex-wrap:wrap}.fb-mgmt li.fb-inv>span{flex:1 1 100%}
+  .fb-card .fb-visit-btn{display:flex;align-items:center;gap:8px}
+  .fb-visit{border-radius:20px!important;padding:10px 12px 10px 16px;gap:10px;font-size:15px;line-height:1.35;box-shadow:var(--elev),inset 4px 0 0 var(--accent,#5ac8fa)!important}
+  .fb-visit .ic{color:var(--accent,#5ac8fa)!important;flex:none}
+  .fb-visit>span{flex:1 1 0;min-width:0}
+  .fb-visit>span small{display:block;opacity:.7;font-size:13px}
+  .fb-visit button{flex:none;font:inherit;font-size:14px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:inherit;cursor:pointer;white-space:nowrap}
+  body:not(.fb-visitor) #fbVisitBar{display:none}
+  body.fb-visitor #btnSettings,body.fb-visitor .mode-switch,body.fb-visitor .mode-switch+p,
+  body.fb-visitor #iLine,body.fb-visitor #iSum,body.fb-visitor #fbHub,body.fb-visitor #fbUser{display:none!important}
+  body.fb-visitor .fb-pubrow{display:none!important}
+  .fb-switch{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;font-size:15px!important}
+  .fb-switch input{width:22px;height:22px;accent-color:#34c759}`;
 
   function el(tag, attrs = {}, ...kids) {
     const e = document.createElement(tag);
@@ -697,6 +714,7 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
       el('h2', {}, 'AquaGuard'),
       el('p', { class: 'muted small' }, 'เข้าสู่ระบบเพื่อดูสถานะและสั่งเปิด–ปิดวาล์ว ใช้ได้ทั้ง Wi‑Fi และ 4G/5G'),
       el('label', {}, 'อีเมล', email), el('label', {}, 'รหัสผ่าน', pw), err, btn,
+      visitButton(),
       el('div', { class: 'fb-links' },
         el('button', { type: 'button', class: 'fb-link', id: 'fbGoRegister', onclick: () => showGate(registerForm(email.value.trim())) }, 'ลงทะเบียนผู้ดูแล (ได้รับเชิญทางอีเมล)'),
         el('button', { type: 'button', class: 'fb-link', id: 'fbForgot', onclick: async () => {
@@ -713,6 +731,18 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
       catch (x) { err.textContent = authMsg(x); btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ'; }
     };
     return [form];
+  }
+
+  // ปุ่ม "เข้าชมสถานะ" ในหน้าเข้าสู่ระบบ — แสดงเฉพาะเมื่อผู้ดูแลเปิดการเข้าชมสาธารณะ
+  function visitButton() {
+    const b = el('button', { type: 'button', class: 'btn btn-glass fb-visit-btn', id: 'fbVisit', onclick: () => enterVisitor() }, 'เข้าชมสถานะ (ไม่ต้องล็อกอิน)');
+    b.hidden = S.publicView !== true;
+    return b;
+  }
+  function visitClosedCard() {
+    const card = messageCard('ยังไม่เปิดให้เข้าชม', 'ผู้ดูแลระบบยังไม่ได้เปิดการเข้าชมสาธารณะ (หรือปิดไปแล้ว) — ติดต่อผู้ดูแล หรือเข้าสู่ระบบด้วยบัญชีผู้ดูแล');
+    card[0].append(el('button', { class: 'btn btn-primary', type: 'button', id: 'fbGoLogin', onclick: () => showGate(loginForm()) }, 'เข้าสู่ระบบผู้ดูแล'));
+    return card;
   }
 
   // ลงทะเบียนผู้ดูแลด้วยอีเมลที่ได้รับเชิญ → สร้างบัญชี → ยืนยันอีเมล → ได้สิทธิ์อัตโนมัติ (onUser)
@@ -838,9 +868,29 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
         el('p', { class: 'muted small' }, 'User ID ของตัวเอง: LINE Developers → channel ของ OA → Basic settings → Your user ID · ' +
           'ข้อความส่งจากบอร์ดโดยตรง (Channel access token อยู่ใน secrets.h ของบอร์ด ไม่อยู่บนเว็บ)'));
     }
+    // แถบโหมดผู้เข้าชม (แสดงเฉพาะเมื่อ body มีคลาส fb-visitor)
+    const banner = document.getElementById('alertBanner');
+    if (banner) {
+      banner.before(el('div', { class: 'banner glass fb-visit', id: 'fbVisitBar', role: 'status' },
+        window.icon ? window.icon('info', 'ic ic-lg') : '',
+        el('span', {}, 'โหมดผู้เข้าชม', el('small', {}, 'ดูได้อย่างเดียว · สั่งงานระบบไม่ได้')),
+        el('button', { type: 'button', id: 'fbVisitLogin', onclick: () => { leaveVisitor(); showGate(loginForm()); } }, 'เข้าสู่ระบบ')));
+    }
+    // แถวข้อมูล LINE / Apps Script ไม่แสดงต่อผู้เข้าชม
+    for (const id of ['iLine', 'iSum', 'fbHub']) document.getElementById(id)?.parentElement?.classList.add('fb-pubrow');
     // ผู้ดูแลระบบ: เชิญด้วยอีเมล (ในหน้าตั้งค่า ก่อนส่วนคาลิเบรต)
     const calib = document.getElementById('btnCalib')?.closest('fieldset');
     if (calib) {
+      const on = el('input', { type: 'checkbox', id: 'fbPublicOn' });
+      on.onchange = async () => {
+        try { await setPublicView(on.checked); window.toast?.(on.checked ? 'เปิดการเข้าชมสาธารณะแล้ว — กด "คัดลอกลิงก์ผู้เข้าชม" ส่งให้ผู้ที่ต้องการดู' : 'ปิดการเข้าชมสาธารณะแล้ว'); }
+        catch (x) { on.checked = S.publicView === true; window.toast?.(x.message); }
+      };
+      calib.before(el('fieldset', { id: 'fbPublic' }, el('legend', {}, 'ผู้เข้าชม (ดูได้อย่างเดียว)'),
+        el('p', { class: 'muted small' }, 'เปิดแล้วทุกคนที่มีลิงก์ดูสถานะ แผนผัง กราฟ สถิติ และเหตุการณ์ได้โดยไม่ต้องล็อกอิน · สั่งวาล์ว เปลี่ยนโหมด และเปิดหน้าตั้งค่าไม่ได้ · ไม่เห็นข้อมูล LINE และรายชื่อผู้ดูแล · ปิดเมื่อไรผู้เข้าชมถูกตัดออกทันที'),
+        el('label', { class: 'fb-switch' }, on, 'เปิดให้เข้าชมสาธารณะ'),
+        el('p', { class: 'muted small', id: 'fbPublicStat' }, ''),
+        el('button', { type: 'button', class: 'btn btn-glass', id: 'fbPublicCopy', onclick: copyVisitLink }, 'คัดลอกลิงก์ผู้เข้าชม')));
       const mail = el('input', { type: 'email', id: 'fbAdminEmail', placeholder: 'อีเมลผู้ดูแลคนใหม่', autocomplete: 'off', inputmode: 'email', spellcheck: 'false' });
       const add = el('button', { type: 'button', class: 'btn btn-glass', id: 'fbAdminAdd' }, 'เพิ่มผู้ดูแล');
       const go = async () => {
@@ -891,18 +941,30 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
     fb.auth = auth; fb.db = db;
     const { ref, onValue } = fb.m;
     onValue(ref(db, '.info/serverTimeOffset'), (s) => { S.offset = s.val() || 0; });
+    // สวิตช์การเข้าชมสาธารณะ: ใครก็อ่านได้ (เพื่อแสดงปุ่ม "เข้าชมสถานะ") แต่ผู้ดูแลเท่านั้นที่แก้ได้
+    onValue(ref(db, path('public_view')), (s) => { S.publicView = s.val() === true; pvKnown(); publicViewChanged(); },
+      () => { S.publicView = false; pvKnown(); publicViewChanged(); });
     fb.m.onAuthStateChanged(auth, onUser);
   }
 
-  async function onUser(user) {
+  function resetData() {
     unsub.forEach((u) => u()); unsub = [];
     S.admins = {}; S.admin_profiles = null; S.admin_invites = {};
-    S.user = user; S.isAdmin = false; S.status = null; S.ctrl = null; S.hub = null; S.mgmt = {}; S.events = []; S.daily = {}; S.live = [];
+    S.isAdmin = false; S.visitor = false; S.status = null; S.ctrl = null; S.hub = null; S.mgmt = {}; S.events = []; S.daily = {}; S.live = [];
+    hist.from = Infinity; hist.rows = []; hist.lastTs = 0; hist.at = 0;
+    document.body.classList.remove('fb-visitor');
+  }
+
+  async function onUser(user) {
+    resetData();
+    S.user = user;
     const who = document.getElementById('fbUser');
     if (!user) {
       if (who) who.hidden = true;
       ready = new Promise((r) => (readyResolve = r));
-      showGate(loginForm());
+      // ลิงก์ผู้เข้าชม (?view) → เข้าโหมดดูอย่างเดียวทันที
+      if (new URLSearchParams(location.search).has('view')) enterVisitor();
+      else showGate(loginForm());
       return;
     }
     if (who) { who.hidden = false; document.getElementById('fbEmail').textContent = user.email; }
@@ -945,12 +1007,51 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
     subscribe();
   }
 
+  // ---------------------------------------------------------------- ผู้เข้าชม (ดูได้อย่างเดียว ไม่ต้องล็อกอิน)
+  async function enterVisitor() {
+    await pvReady;
+    if (S.user) return;                                       // ล็อกอินอยู่แล้ว → ใช้สิทธิ์ของบัญชีนั้น
+    if (S.publicView !== true) { showGate(visitClosedCard()); return; }
+    resetData();
+    S.visitor = true;
+    document.body.classList.add('fb-visitor');
+    hideGate();
+    subscribe();
+  }
+  function leaveVisitor() {
+    if (!S.visitor) return;
+    resetData();
+    ready = new Promise((r) => (readyResolve = r));
+  }
+  function publicViewChanged() {
+    const b = document.getElementById('fbVisit');
+    if (b) b.hidden = S.publicView !== true;
+    if (S.visitor && S.publicView !== true) { leaveVisitor(); showGate(visitClosedCard()); }
+    const on = document.getElementById('fbPublicOn'), stat = document.getElementById('fbPublicStat');
+    if (on) on.checked = S.publicView === true;
+    if (stat) stat.textContent = S.publicView ? `สถานะ: เปิดอยู่ · ลิงก์ ${visitUrl()}` : 'สถานะ: ปิดอยู่ (เฉพาะผู้ดูแลที่ล็อกอินเท่านั้นที่เห็นข้อมูล)';
+  }
+  async function setPublicView(v) {
+    needAdmin();
+    const { ref, set } = fb.m;
+    await withTimeout(set(ref(fb.db, path('public_view')), !!v), 10000, 'บันทึกไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต หรือวางกฎฐานข้อมูลรุ่นใหม่');
+  }
+  const visitUrl = () => `${location.origin}${location.pathname}?view`;
+  async function copyVisitLink() {
+    const url = visitUrl();
+    if (S.publicView !== true) window.toast?.('ยังปิดการเข้าชมอยู่ — เปิดสวิตช์ก่อน ไม่งั้นลิงก์จะใช้ไม่ได้');
+    try { await navigator.clipboard.writeText(url); if (S.publicView === true) window.toast?.('คัดลอกลิงก์ผู้เข้าชมแล้ว'); }
+    catch { if (navigator.share) navigator.share({ url }).catch(() => {}); else window.prompt('คัดลอกลิงก์นี้ส่งให้ผู้เข้าชม', url); }
+  }
+
   function subscribe() {
     const { ref, onValue, query, orderByChild, limitToLast } = fb.m;
     const got = new Set();
     const mark = (k) => { got.add(k); if (got.size >= 3) readyResolve(); };
     setTimeout(readyResolve, 6000);
-    const sub = (q, k, fn) => unsub.push(onValue(q, (s) => { fn(s); mark(k); }, (e) => { console.warn(k, e); mark(k); }));
+    const sub = (q, k, fn) => unsub.push(onValue(q, (s) => { fn(s); mark(k); }, (e) => { if (S.visitor) visitDenied(); else console.warn(k, e); mark(k); }));
+    // ผู้เข้าชมถูกปฏิเสธ (ผู้ดูแลปิดการเข้าชม / ยังไม่ได้วางกฎรุ่นใหม่) → กลับหน้าแจ้ง
+    const visitDenied = () => { if (S.visitor) setTimeout(() => { if (S.visitor) { leaveVisitor(); showGate(visitClosedCard()); } }, 0); };
     sub(ref(fb.db, path('status')), 'status', (s) => {
       S.status = s.val();
       const st = S.status;
@@ -959,11 +1060,24 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
         while (S.live.length && S.live[0].ts < now() - 3 * 3600e3) S.live.shift();
       }
     });
-    sub(ref(fb.db, path('ctrl')), 'ctrl', (s) => { S.ctrl = s.val(); });
+    if (S.visitor) {
+      // ผู้เข้าชมอ่าน ctrl ทั้งก้อนไม่ได้ (มีรายชื่อผู้รับ LINE) → อ่านเฉพาะค่าที่ใช้แสดงผล
+      S.ctrl = {};
+      for (const k of PUBLIC_CTRL) {
+        unsub.push(onValue(ref(fb.db, path(`ctrl/${k}`)), (s) => {
+          const c = { ...S.ctrl }; if (s.val() == null) delete c[k]; else c[k] = s.val(); S.ctrl = c; mark('ctrl');
+        }, () => { mark('ctrl'); visitDenied(); }));
+      }
+    } else {
+      sub(ref(fb.db, path('ctrl')), 'ctrl', (s) => { S.ctrl = s.val(); });
+    }
     sub(ref(fb.db, path('daily')), 'daily', (s) => { S.daily = s.val() || {}; });
-    unsub.push(onValue(ref(fb.db, path('hub')), (s) => { S.hub = s.val(); }, () => {}));
-    unsub.push(onValue(ref(fb.db, path('line_mgmt')), (s) => { S.mgmt = s.val() || {}; renderMgmt(); }, () => {}));
+    if (!S.visitor) {
+      unsub.push(onValue(ref(fb.db, path('hub')), (s) => { S.hub = s.val(); }, () => {}));
+      unsub.push(onValue(ref(fb.db, path('line_mgmt')), (s) => { S.mgmt = s.val() || {}; renderMgmt(); }, () => {}));
+    }
     if (S.isAdmin) {
+      publicViewChanged();
       for (const k of ['admins', 'admin_profiles', 'admin_invites'])
         unsub.push(onValue(ref(fb.db, k), (s) => { S[k] = s.val() || {}; renderAdmins(); if (k === 'admin_profiles') saveProfile(); }, () => {}));
     }
@@ -1069,10 +1183,13 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
   // ประวัติค่าความขุ่น: โหลดช่วงที่ขอครั้งแรก แล้วโหลดเฉพาะส่วนที่เพิ่มขึ้น (ประหยัดเน็ตมือถือ)
   const hist = { from: Infinity, rows: [], lastTs: 0, at: 0 };
   async function readings(minutes) {
-    const { ref, get, query, orderByChild, startAt } = fb.m;
+    const { ref, get, query, orderByChild, startAt, limitToLast } = fb.m;
+    if (S.visitor) minutes = Math.min(minutes, VISIT_MIN);
     const from = now() - minutes * 60000;
     const load = async (start, end) => {
-      const snap = await get(query(ref(fb.db, path('history')), orderByChild('ts'), startAt(start)));
+      const q = [ref(fb.db, path('history')), orderByChild('ts'), startAt(start)];
+      if (S.visitor) q.push(limitToLast(VISIT_ROWS));         // ตรงกับกฎของผู้เข้าชม (ประหยัดโควตาดาวน์โหลด)
+      const snap = await get(query(...q));
       const out = []; snap.forEach((c) => { const v = c.val(); if (v && v.ts < end) out.push({ ts: v.ts, ntu: v.ntu, valve: v.valve ? 1 : 0 }); });
       return out;
     };
@@ -1122,7 +1239,9 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
   }
 
   // ---------------------------------------------------------------- เขียนคำสั่ง
-  function needAdmin() { if (!S.isAdmin) { const e = new Error('บัญชีนี้ไม่มีสิทธิ์สั่งงาน'); e.status = 403; throw e; } }
+  function needAdmin() {
+    if (!S.isAdmin) { const e = new Error(S.visitor ? 'โหมดผู้เข้าชม — ดูได้อย่างเดียว (เข้าสู่ระบบผู้ดูแลเพื่อสั่งงาน)' : 'บัญชีนี้ไม่มีสิทธิ์สั่งงาน'); e.status = 403; throw e; }
+  }
 
   async function putConfig(body) {
     needAdmin();

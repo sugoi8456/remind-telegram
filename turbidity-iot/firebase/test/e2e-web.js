@@ -11,6 +11,7 @@ const DEVSIM = process.env.DEVSIM;                       // ไฟล์โป�
 // หน้าเว็บจำลองที่ localhost (Chrome ไม่ยอมให้เว็บสาธารณะเรียก emulator ที่ 127.0.0.1) — บน Netlify จริงเรียก Firebase บนอินเทอร์เน็ต
 const SITE = 'http://localhost:8765/';
 const DB = 'http://127.0.0.1:9000', NS = 'demo-aquaguard-default-rtdb';
+const DEVID = 'esp32-turbidity-01';
 const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:';
 const LINE_MOCK = 'http://127.0.0.1:9110';   // line-mock.js
 const lineLog = () => http('GET', `${LINE_MOCK}/__log`).then((r) => r.json || []);
@@ -292,6 +293,81 @@ async function waitFor(fn, ms, every = 200) {
   check(await waitFor(async () => !(await owner('GET', '/admins/old-admin-uid')).json && !(await owner('GET', '/admin_profiles/old-admin-uid')).json, 6000), 'ถอนสิทธิ์ผู้ดูแลคนอื่นจากหน้าตั้งค่า');
   check(await page.locator(`#fbAdminList li[data-uid="${h1uid}"] button`).count() === 0, 'ไม่มีปุ่มถอนสิทธิ์ตัวเอง');
   await page.keyboard.press('Escape');
+
+  console.log('[9e] ผู้เข้าชม: ดูสถานะได้อย่างเดียว ไม่ต้องล็อกอิน');
+  const anon = (m, p, q = '', b) => http(m, `${DB}${p}.json?ns=${NS}${q}`, b);       // ไม่มี token = ผู้เข้าชมทั่วไป
+  const histQ = (from, n = 4500) => `&orderBy=%22ts%22&startAt=${from}&limitToLast=${n}`;
+  check(denied(await anon('GET', `/devices/${DEVID}/status`)), 'ก่อนเปิด: ผู้เข้าชมอ่านสถานะไม่ได้ (ค่าเริ่มต้นปิด)');
+  check((await anon('GET', `/devices/${DEVID}/public_view`)).status === 200, 'ทุกคนอ่านสวิตช์ public_view ได้ (ใช้แสดงปุ่มเข้าชม)');
+  await page.click('#btnSettings');
+  check(await waitFor(() => page.locator('#fbPublicStat').textContent().then((x) => x.includes('ปิดอยู่')), 6000), 'ตั้งค่า → ผู้เข้าชม: แสดง "ปิดอยู่"');
+  await page.click('#fbPublicOn');
+  check(await waitFor(async () => (await owner('GET', `/devices/${DEVID}/public_view`)).json === true, 6000), 'ผู้ดูแลเปิดสวิตช์ → public_view = true');
+  check(await waitFor(() => page.locator('#fbPublicStat').textContent().then((x) => x.includes('เปิดอยู่') && x.includes('?view')), 6000), 'แสดงลิงก์ผู้เข้าชม (?view)');
+  await page.locator('#fbPublic').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(OUT, 'm10-public-switch.png') });
+  await page.keyboard.press('Escape');
+
+  // กฎฐานข้อมูล: อ่านได้เฉพาะข้อมูลแสดงผล · เขียนอะไรไม่ได้
+  const st0 = await anon('GET', `/devices/${DEVID}/status`);
+  check(st0.status === 200 && typeof st0.json?.ntu === 'number', 'ผู้เข้าชมอ่านสถานะ (NTU/วาล์ว) ได้');
+  check((await anon('GET', `/devices/${DEVID}/ctrl/threshold_ntu`)).status === 200 && (await anon('GET', `/devices/${DEVID}/daily`)).status === 200, 'อ่านค่ามาตรฐานและสถิติรายวันได้');
+  check(denied(await anon('GET', `/devices/${DEVID}/ctrl`)) && denied(await anon('GET', `/devices/${DEVID}/ctrl/line_to`)), 'อ่านการตั้งค่าทั้งหมด/รายชื่อผู้รับ LINE ไม่ได้');
+  check(denied(await anon('GET', `/devices/${DEVID}/line_mgmt`)) && denied(await anon('GET', `/devices/${DEVID}/hub`)) && denied(await anon('GET', '/admins')) && denied(await anon('GET', '/admin_profiles')), 'อ่านข้อมูล LINE / Apps Script / ผู้ดูแลไม่ได้');
+  check((await anon('GET', `/devices/${DEVID}/history`, histQ(Date.now() - 3600e3))).status === 200, 'อ่านกราฟย้อนหลัง 1 ชม. ได้');
+  check(denied(await anon('GET', `/devices/${DEVID}/history`)) && denied(await anon('GET', `/devices/${DEVID}/history`, `&orderBy=%22ts%22&startAt=0`)) && denied(await anon('GET', `/devices/${DEVID}/history`, histQ(0, 100000))), 'ดึงประวัติทั้งหมดรวดเดียวไม่ได้ (จำกัด 4500 จุด ≈ 25 ชม. ประหยัดโควตา)');
+  check((await anon('GET', `/devices/${DEVID}/events`, '&orderBy=%22ts%22&limitToLast=40')).status === 200 && denied(await anon('GET', `/devices/${DEVID}/events`)), 'อ่านเหตุการณ์ล่าสุดได้ (ต้องจำกัดจำนวน)');
+  check(denied(await anon('PUT', `/devices/${DEVID}/ctrl/mode`, '', 'open')) && denied(await anon('PUT', `/devices/${DEVID}/public_view`, '', false))
+    && denied(await anon('PATCH', `/devices/${DEVID}/status`, '', { valve: 1 })), 'ผู้เข้าชมสั่งวาล์ว/แก้สวิตช์/แก้สถานะไม่ได้');
+  check(denied(await asUser(sn.idToken, 'PUT', `/devices/${DEVID}/public_view`, true)), 'บัญชีทั่วไป (ไม่ใช่ผู้ดูแล) เปิด/ปิดการเข้าชมไม่ได้');
+
+  // หน้าเว็บของผู้เข้าชม (มือถืออีกเครื่อง ไม่ได้ล็อกอิน)
+  const vctx = await browser.newContext({ ...iphone });
+  await vctx.addInitScript(() => { window.AQ_EMULATOR = { auth: '127.0.0.1:9099', db: '127.0.0.1:9000' }; });
+  await vctx.route('https://www.gstatic.com/firebasejs/**', (r) => {
+    const f = path.join(SDK_DIR, path.basename(new URL(r.request().url()).pathname));
+    r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(f) });
+  });
+  await vctx.route(/fonts\.(googleapis|gstatic)\.com|apis\.google\.com/, (r) => r.abort());
+  await vctx.route(/^http:\/\/localhost:8765\/(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
+  const vp = await vctx.newPage();
+  const verr = [];
+  vp.on('pageerror', (e) => verr.push(e.message));
+  vp.on('dialog', (d) => d.accept());
+  await vp.goto(SITE);
+  check(await waitFor(() => vp.locator('#fbVisit').isVisible().catch(() => false), 10000), 'หน้าเข้าสู่ระบบมีปุ่ม "เข้าชมสถานะ (ไม่ต้องล็อกอิน)"');
+  await vp.screenshot({ path: path.join(OUT, 'm11-login-visit.png') });
+  await vp.click('#fbVisit');
+  check(await waitFor(() => vp.locator('.fb-gate').isHidden(), 8000) && await vp.locator('#fbVisitBar').isVisible(), 'กดเข้าชม → เห็นแดชบอร์ด + แถบ "โหมดผู้เข้าชม"');
+  check(await waitFor(() => vp.locator('#onlinePill span').textContent().then((x) => x === 'ออนไลน์'), 15000), 'ผู้เข้าชมเห็นสถานะ "ออนไลน์" สด');
+  check(await waitFor(() => vp.locator('#pNtu').textContent().then((x) => x !== '--'), 8000) && (await vp.locator('#thrLabel').textContent()) !== '--', 'เห็นค่า NTU และค่ามาตรฐาน');
+  check(await waitFor(() => vp.locator('#eventList li').count().then((n) => n > 0), 12000), 'เห็นรายการเหตุการณ์');
+  check(await vp.locator('#btnSettings').isHidden() && await vp.locator('.mode-switch').isHidden(), 'ไม่มีปุ่มตั้งค่าและปุ่มสั่งวาล์ว');
+  check(await vp.locator('#iLine').isHidden() && await vp.locator('#iDelay').isVisible(), 'ซ่อนข้อมูล LINE แต่แสดงเงื่อนไขเปิด/ปิด');
+  const vput = await vp.evaluate(() => fetch('/api/config', { method: 'PUT', body: JSON.stringify({ mode: 'open' }) }).then(async (r) => ({ s: r.status, j: await r.json() })));
+  check(vput.s === 403 && /ผู้เข้าชม/.test(vput.j.error), 'สั่งงานผ่านหน้าเว็บ → "โหมดผู้เข้าชม — ดูได้อย่างเดียว"');
+  check((await owner('GET', `/devices/${DEVID}/ctrl/mode`)).json === 'auto', 'โหมดวาล์วยังเป็นอัตโนมัติ (ผู้เข้าชมเปลี่ยนไม่ได้)');
+  const vrd = await vp.evaluate(() => fetch('/api/readings?minutes=1440').then((r) => r.json()));
+  check(Array.isArray(vrd) && vrd.length >= 3, `กราฟ 24 ชม. ของผู้เข้าชม (${vrd.length} จุด)`);
+  await sleep(1200);
+  await vp.screenshot({ path: path.join(OUT, 'm12-visitor.png') });
+  await vp.locator('#secEvents').scrollIntoViewIfNeeded();
+  await sleep(600);
+  await vp.screenshot({ path: path.join(OUT, 'm13-visitor-events.png') });
+  const vp2 = await vctx.newPage();
+  await vp2.goto(SITE + '?view');
+  check(await waitFor(() => vp2.evaluate(() => document.body.classList.contains('fb-visitor')), 10000) && await vp2.locator('.fb-gate').isHidden(), 'ลิงก์ ?view → เข้าโหมดผู้เข้าชมทันที');
+  await vp2.close();
+  // ผู้ดูแลปิดสวิตช์ → ผู้เข้าชมถูกตัดออกทันที
+  await page.click('#btnSettings');
+  await page.click('#fbPublicOn');
+  await page.keyboard.press('Escape');
+  check(await waitFor(() => vp.locator('.fb-gate').textContent().then((x) => x.includes('ยังไม่เปิดให้เข้าชม')).catch(() => false), 8000)
+    && !(await vp.evaluate(() => document.body.classList.contains('fb-visitor'))), 'ผู้ดูแลปิด → ผู้เข้าชมเห็น "ยังไม่เปิดให้เข้าชม" ทันที');
+  check(denied(await anon('GET', `/devices/${DEVID}/status`)), 'ปิดแล้ว: อ่านสถานะไม่ได้อีก');
+  check(await vp.locator('#fbGoLogin').isVisible(), 'มีปุ่มไปหน้าเข้าสู่ระบบผู้ดูแล');
+  check(verr.length === 0, `หน้าผู้เข้าชมไม่มีข้อผิดพลาด JavaScript${verr.length ? ': ' + verr.slice(0, 3).join(' | ') : ''}`);
+  await vctx.close();
 
   console.log('[10] บัญชีอื่นที่ไม่ใช่ผู้ดูแล');
   await page.click('#fbLogout');
