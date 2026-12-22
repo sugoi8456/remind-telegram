@@ -12,6 +12,7 @@ cd "$WORK"
 [ -f package.json ] || npm init -y >/dev/null
 # firebase-tools 14 ใช้ Java 21 ได้ (รุ่น 15+ ต้องการ Java ใหม่กว่า)
 [ -d node_modules/firebase-tools ] || npm i --no-audit --no-fund firebase-tools@14 firebase@13.5.1 >/dev/null
+[ -d node_modules/jsqr ] || npm i --no-audit --no-fund jsqr@1.4.0 >/dev/null   # อ่านคิวอาร์โค้ดในการทดสอบหน้าเว็บ
 cp "$FB/firebase.json" "$FB/database.rules.json" .
 
 if ! curl -s -o /dev/null http://127.0.0.1:9000/.json; then
@@ -48,6 +49,6 @@ node "$HERE/gas-test.js"
 if [ -n "$WEB" ]; then
   echo "== ทดสอบหน้าเว็บ (มือถือจำลอง) =="
   node "$FB/web/build.js"
-  E2E_OUT="$WORK/e2e" FIREBASE_SDK_DIR="$WORK/node_modules/firebase" DEVSIM="$WORK/devsim" node "$HERE/e2e-web.js"
+  E2E_OUT="$WORK/e2e" JSQR="$WORK/node_modules/jsqr" FIREBASE_SDK_DIR="$WORK/node_modules/firebase" DEVSIM="$WORK/devsim" node "$HERE/e2e-web.js"
   echo "ภาพหน้าจอ: $WORK/e2e"
 fi

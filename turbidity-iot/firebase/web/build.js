@@ -1,5 +1,5 @@
 // สร้าง dist/index.html ไฟล์เดียวสำหรับ Netlify จากหน้าเว็บเดิม (server/public) + firebase-adapter.js
-//   node firebase/web/build.js   (ต้องมี server/node_modules/chart.js — รัน npm install ในโฟลเดอร์ server ก่อน)
+//   node firebase/web/build.js   (ต้องมี server/node_modules/chart.js และ qrcode-generator — รัน npm install ในโฟลเดอร์ server ก่อน)
 const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..', '..'), P = path.join(R, 'server');
 const read = (f) => fs.readFileSync(f, 'utf8');
@@ -8,6 +8,8 @@ const idx = read(path.join(P, 'public/index.html'));
 const css = read(path.join(P, 'public/style.css'));
 const app = read(path.join(P, 'public/app.js'));
 const chart = read(path.join(P, 'node_modules/chart.js/dist/chart.umd.js'));
+// คิวอาร์โค้ดลิงก์ผู้เข้าชม (qrcode-generator, MIT) — ฝังในไฟล์เดียว ไม่ต้องโหลดจากเน็ต
+const qr = read(path.join(P, 'node_modules/qrcode-generator/dist/qrcode.js'));
 const adapter = read(path.join(__dirname, 'firebase-adapter.js'));
 const LOGO = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(P, 'public/logo.jpg')).toString('base64');
 
@@ -35,7 +37,7 @@ out = out
   .replace('<head>', () => `<head>\n${CONFIG}\n<script>window.AQ_LOGO = "${LOGO}";</script>`)
   .replace('<title>', () => '<meta name="robots" content="noindex" />\n  <meta name="apple-mobile-web-app-capable" content="yes" />\n  <meta name="mobile-web-app-capable" content="yes" />\n  <title>')
   .replace('<link rel="stylesheet" href="style.css" />', () => `<style>\n${css}\n</style>`)
-  .replace(CH, () => `<script>\n${esc(adapter)}\n</script>\n<script>\n${esc(chart)}\n</script>`)
+  .replace(CH, () => `<script>\n${esc(qr)}\n</script>\n<script>\n${esc(adapter)}\n</script>\n<script>\n${esc(chart)}\n</script>`)
   .replace('<script src="app.js" defer></script>', '')
   .replace('</body>', () => `<script>\n${esc(app)}\n</script>\n</body>`);
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });

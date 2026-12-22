@@ -306,6 +306,27 @@ async function waitFor(fn, ms, every = 200) {
   check(await waitFor(() => page.locator('#fbPublicStat').textContent().then((x) => x.includes('เปิดอยู่') && x.includes('?view')), 6000), 'แสดงลิงก์ผู้เข้าชม (?view)');
   await page.locator('#fbPublic').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(OUT, 'm10-public-switch.png') });
+  // คิวอาร์โค้ดลิงก์ผู้เข้าชม: แสดงในหน้าตั้งค่า + สแกนได้ลิงก์ ?view จริง
+  await page.click('#fbPublicQr');
+  check(await waitFor(() => page.locator('#fbQrDlg canvas').isVisible().catch(() => false), 4000), 'กด "แสดงคิวอาร์โค้ด" → เห็นคิวอาร์โค้ด');
+  check(await page.locator('#fbQrUrl').textContent() === SITE + '?view' && await page.locator('#fbQrDlg .fb-warn').count() === 0, 'แสดงลิงก์ผู้เข้าชมใต้คิวอาร์ (ไม่มีคำเตือนเพราะเปิดอยู่)');
+  if (process.env.JSQR) {
+    const jsQR = require(process.env.JSQR);
+    const img = await page.evaluate(() => { const c = document.querySelector('#fbQrDlg canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height); return { w: c.width, h: c.height, data: Array.from(d.data) }; });
+    const code = jsQR(Uint8ClampedArray.from(img.data), img.w, img.h);
+    check(code && code.data === SITE + '?view', `สแกนคิวอาร์ได้ลิงก์ผู้เข้าชม (${code ? code.data : 'อ่านไม่ได้'})`);
+  }
+  await page.screenshot({ path: path.join(OUT, 'm14-qr.png') });
+  const [dlQr] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#fbQrPng')]);
+  await dlQr.saveAs(path.join(OUT, 'qr-visitor.png'));
+  const [dlPo] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#fbQrPoster')]);
+  await dlPo.saveAs(path.join(OUT, 'qr-poster-A4.png'));
+  const pngSize = (f) => { const b = fs.readFileSync(f); return b.toString('ascii', 1, 4) === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null; };
+  const sq = pngSize(path.join(OUT, 'qr-visitor.png')), sp = pngSize(path.join(OUT, 'qr-poster-A4.png'));
+  check(sq && sq[0] >= 900 && sq[0] === sq[1], `ดาวน์โหลดคิวอาร์ PNG (${sq && sq.join('×')})`);
+  check(sp && sp[0] === 1240 && sp[1] === 1754, `ดาวน์โหลดป้าย A4 PNG (${sp && sp.join('×')})`);
+  await page.click('#fbQrDlg .icon-btn');
+  check(await waitFor(() => page.locator('#fbQrDlg').isHidden(), 3000), 'ปิดหน้าคิวอาร์ได้');
   await page.keyboard.press('Escape');
 
   // กฎฐานข้อมูล: อ่านได้เฉพาะข้อมูลแสดงผล · เขียนอะไรไม่ได้

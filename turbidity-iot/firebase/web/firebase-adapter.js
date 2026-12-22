@@ -78,7 +78,14 @@
   body.fb-visitor #iLine,body.fb-visitor #iSum,body.fb-visitor #fbHub,body.fb-visitor #fbUser{display:none!important}
   body.fb-visitor .fb-pubrow{display:none!important}
   .fb-switch{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;font-size:15px!important}
-  .fb-switch input{width:22px;height:22px;accent-color:#34c759}`;
+  .fb-switch input{width:22px;height:22px;accent-color:#34c759}
+  .fb-btnrow{display:flex;flex-wrap:wrap;gap:8px}
+  .fb-qr{width:min(420px,94vw)}
+  .fb-qr .fb-qrbox{display:grid;place-items:center;padding:14px;border-radius:20px;background:#fff;margin:12px auto 10px;width:min(300px,100%)}
+  .fb-qr canvas{width:100%;height:auto;image-rendering:pixelated;display:block}
+  .fb-qr .fb-url{font-size:14px;text-align:center;overflow-wrap:anywhere;margin:0 0 6px}
+  .fb-qr .fb-warn{color:#ffcf6e;font-size:14px;margin:8px 0 0}
+  .fb-qr .fb-btnrow{flex-direction:column;margin-top:12px}.fb-qr .fb-btnrow .btn{justify-content:center}`;
 
   function el(tag, attrs = {}, ...kids) {
     const e = document.createElement(tag);
@@ -282,7 +289,9 @@
         el('p', { class: 'muted small' }, 'เปิดแล้วทุกคนที่มีลิงก์ดูสถานะ แผนผัง กราฟ สถิติ และเหตุการณ์ได้โดยไม่ต้องล็อกอิน · สั่งวาล์ว เปลี่ยนโหมด และเปิดหน้าตั้งค่าไม่ได้ · ไม่เห็นข้อมูล LINE และรายชื่อผู้ดูแล · ปิดเมื่อไรผู้เข้าชมถูกตัดออกทันที'),
         el('label', { class: 'fb-switch' }, on, 'เปิดให้เข้าชมสาธารณะ'),
         el('p', { class: 'muted small', id: 'fbPublicStat' }, ''),
-        el('button', { type: 'button', class: 'btn btn-glass', id: 'fbPublicCopy', onclick: copyVisitLink }, 'คัดลอกลิงก์ผู้เข้าชม')));
+        el('div', { class: 'fb-btnrow' },
+          el('button', { type: 'button', class: 'btn btn-glass', id: 'fbPublicCopy', onclick: copyVisitLink }, 'คัดลอกลิงก์ผู้เข้าชม'),
+          el('button', { type: 'button', class: 'btn btn-glass', id: 'fbPublicQr', onclick: showQr }, 'แสดงคิวอาร์โค้ด'))));
       const mail = el('input', { type: 'email', id: 'fbAdminEmail', placeholder: 'อีเมลผู้ดูแลคนใหม่', autocomplete: 'off', inputmode: 'email', spellcheck: 'false' });
       const add = el('button', { type: 'button', class: 'btn btn-glass', id: 'fbAdminAdd' }, 'เพิ่มผู้ดูแล');
       const go = async () => {
@@ -434,6 +443,74 @@
     if (S.publicView !== true) window.toast?.('ยังปิดการเข้าชมอยู่ — เปิดสวิตช์ก่อน ไม่งั้นลิงก์จะใช้ไม่ได้');
     try { await navigator.clipboard.writeText(url); if (S.publicView === true) window.toast?.('คัดลอกลิงก์ผู้เข้าชมแล้ว'); }
     catch { if (navigator.share) navigator.share({ url }).catch(() => {}); else window.prompt('คัดลอกลิงก์นี้ส่งให้ผู้เข้าชม', url); }
+  }
+
+  // ---------------------------------------------------------------- คิวอาร์โค้ดลิงก์ผู้เข้าชม
+  // วาดคิวอาร์ลง canvas (ขอบขาว 4 ช่องตามมาตรฐาน) — ใช้ qrcode-generator ที่ฝังไว้ใน index.html
+  function qrCanvas(text, px) {
+    const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount(), quiet = 4, cell = Math.max(1, Math.floor(px / (n + quiet * 2)));
+    const c = document.createElement('canvas'); c.width = c.height = cell * (n + quiet * 2);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#0b1b33';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + quiet) * cell, (r + quiet) * cell, cell, cell);
+    return c;
+  }
+  function saveCanvas(c, name) {
+    c.toBlob((b) => {
+      const url = URL.createObjectURL(b), a = el('a', { href: url, download: name });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }, 'image/png');
+  }
+  const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  // ป้าย A4 (1240×1754 px = 150 dpi) สำหรับพิมพ์ติดหน้างาน
+  async function posterCanvas(url) {
+    const W = 1240, H = 1754, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), F = '"Noto Sans Thai", "Sarabun", "Leelawadee UI", Tahoma, sans-serif';
+    await document.fonts?.ready;
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b2a55'); bg.addColorStop(1, '#0d4c8c');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    const logo = await loadImg(window.AQ_LOGO || 'logo.jpg');
+    if (logo) {
+      g.save(); g.beginPath(); g.arc(W / 2, 210, 120, 0, Math.PI * 2); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.clip();
+      g.drawImage(logo, W / 2 - 120, 90, 240, 240); g.restore();
+      g.lineWidth = 8; g.strokeStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(W / 2, 210, 120, 0, Math.PI * 2); g.stroke();
+    }
+    g.fillStyle = '#fff'; g.font = `700 96px ${F}`; g.fillText('AquaGuard', W / 2, 440);
+    g.font = `400 46px ${F}`; g.fillStyle = 'rgba(255,255,255,.88)'; g.fillText('ระบบตรวจวัดความขุ่นน้ำ & ควบคุมวาล์วอัตโนมัติ', W / 2, 515);
+    // กรอบขาวใส่คิวอาร์
+    const box = 820, bx = (W - box) / 2, by = 580;
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(bx, by, box, box, 48) : g.rect(bx, by, box, box); g.fill();
+    const qc = qrCanvas(url, box - 40);
+    g.imageSmoothingEnabled = false; g.drawImage(qc, bx + (box - qc.width) / 2, by + (box - qc.height) / 2);
+    g.fillStyle = '#fff'; g.font = `700 64px ${F}`; g.fillText('สแกนเพื่อดูคุณภาพน้ำ', W / 2, 1530);
+    g.font = `400 40px ${F}`; g.fillStyle = 'rgba(255,255,255,.88)';
+    g.fillText('ค่าความขุ่น (NTU) · สถานะวาล์ว · กราฟย้อนหลังแบบเรียลไทม์', W / 2, 1600);
+    g.font = `400 32px ${F}`; g.fillStyle = 'rgba(255,255,255,.7)';
+    g.fillText(`ดูได้อย่างเดียว ไม่ต้องล็อกอิน · ${url.replace(/^https?:\/\//, '')}`, W / 2, 1670, W - 120);
+    return c;
+  }
+  let qrDlg;
+  function showQr() {
+    if (!window.qrcode) { window.toast?.('โหลดตัวสร้างคิวอาร์โค้ดไม่สำเร็จ'); return; }
+    const url = visitUrl();
+    if (!qrDlg) { qrDlg = el('dialog', { class: 'dialog glass fb-qr', id: 'fbQrDlg', 'aria-labelledby': 'fbQrTitle' }); document.body.append(qrDlg); }
+    const warn = S.publicView === true ? '' : el('p', { class: 'fb-warn', role: 'alert' }, 'ยังปิดการเข้าชมอยู่ — ติ๊ก "เปิดให้เข้าชมสาธารณะ" ก่อน ไม่งั้นสแกนแล้วจะดูไม่ได้');
+    const close = () => qrDlg.close();
+    qrDlg.replaceChildren(
+      el('div', { class: 'card-head' }, el('h2', { id: 'fbQrTitle' }, 'คิวอาร์โค้ดผู้เข้าชม'),
+        el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'ปิด', onclick: close }, '✕')),
+      el('p', { class: 'muted small' }, 'ให้ผู้เข้าชมสแกนด้วยกล้องมือถือ → เปิดหน้าดูสถานะได้ทันที (ดูได้อย่างเดียว)'),
+      warn,
+      el('div', { class: 'fb-qrbox' }, qrCanvas(url, 600)),
+      el('p', { class: 'fb-url muted', id: 'fbQrUrl' }, url),
+      el('div', { class: 'fb-btnrow' },
+        el('button', { type: 'button', class: 'btn btn-primary', id: 'fbQrPng', onclick: () => saveCanvas(qrCanvas(url, 1024), 'aquaguard-qr-visitor.png') }, 'ดาวน์โหลดคิวอาร์ (PNG)'),
+        el('button', { type: 'button', class: 'btn btn-glass', id: 'fbQrPoster', onclick: async () => saveCanvas(await posterCanvas(url), 'aquaguard-qr-poster-A4.png') }, 'ดาวน์โหลดป้าย A4 สำหรับพิมพ์'),
+        el('button', { type: 'button', class: 'btn btn-glass', onclick: close }, 'ปิด')));
+    qrDlg.showModal();
   }
 
   function subscribe() {
