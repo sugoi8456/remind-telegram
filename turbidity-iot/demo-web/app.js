@@ -304,9 +304,146 @@ function renderPlant(s) {
   if (!online && !svg.animationsPaused?.()) svg.pauseAnimations();
 }
 
+// ---------------------------------------------------------------- เสียงเตือนน้ำขุ่น
+// ไซเรนสร้างด้วย Web Audio (ไม่ต้องมีไฟล์เสียง) · เบราว์เซอร์ให้เล่นเสียงได้หลังผู้ใช้แตะหน้าจออย่างน้อย 1 ครั้ง
+// เตือนเมื่อค่า NTU เกินมาตรฐาน (บอร์ดออนไลน์ + เซ็นเซอร์ปกติ) · เตือนซ้ำได้หลังน้ำใสต่อเนื่อง 15 วิ (กันค่าแกว่ง)
+const ALARM_REARM_MS = 15000, ALARM_CLEAR_MS = 5000;
+const alarm = { on: localStorage.getItem('aqAlarm') !== '0', ac: null, nodes: null, timers: [], active: false, armed: true, cleanSince: 0, at: 0, title: '' };
+window.AQ_ALARM = alarm;
+
+function audioCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!alarm.ac) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* Safari 16.4+: ดังแม้เปิดโหมดเงียบ */ }
+    alarm.ac = new AC();
+  }
+  if (alarm.ac.state === 'suspended') alarm.ac.resume().catch(() => {});
+  return alarm.ac;
+}
+const audioReady = () => !!alarm.ac && alarm.ac.state === 'running';
+function unlockAudio() {
+  const ac = audioCtx();
+  if (!ac) return;
+  const b = ac.createBuffer(1, 1, 22050), src = ac.createBufferSource();   // iOS: ต้องเล่นเสียงสั้น ๆ ในจังหวะที่ผู้ใช้แตะ
+  src.buffer = b; src.connect(ac.destination); src.start(0);
+  ac.resume().then(() => { if (alarm.active && !alarm.nodes) sirenStart(); renderAlarmLock(); }).catch(() => {});
+}
+
+function sirenStart() {
+  const ac = audioCtx();
+  if (!ac || alarm.nodes) return;
+  const out = ac.createGain(), comp = ac.createDynamicsCompressor(), g2 = ac.createGain();
+  out.gain.value = 0.0001; g2.gain.value = 0.45;
+  out.connect(comp); comp.connect(ac.destination);
+  const o1 = ac.createOscillator(), o2 = ac.createOscillator();
+  o1.type = 'square'; o2.type = 'sawtooth';
+  o1.connect(out); o2.connect(g2); g2.connect(out);
+  out.gain.setTargetAtTime(1, ac.currentTime, 0.02);
+  const sweep = () => {                                   // เสียงไซเรนขึ้น–ลง รอบละ 1.1 วินาที
+    const t = ac.currentTime;
+    for (const [o, k] of [[o1, 1], [o2, 1.5]]) {
+      o.frequency.cancelScheduledValues(t);
+      o.frequency.setValueAtTime(650 * k, t);
+      o.frequency.linearRampToValueAtTime(1350 * k, t + 0.55);
+      o.frequency.linearRampToValueAtTime(650 * k, t + 1.1);
+    }
+  };
+  sweep(); o1.start(); o2.start();
+  alarm.nodes = { out, o1, o2 };
+  alarm.timers.push(setInterval(sweep, 1100));
+}
+function sirenStop() {
+  alarm.timers.forEach(clearInterval); alarm.timers = [];
+  const n = alarm.nodes; alarm.nodes = null;
+  if (n && alarm.ac) {
+    const t = alarm.ac.currentTime;
+    n.out.gain.cancelScheduledValues(t); n.out.gain.setTargetAtTime(0.0001, t, 0.02);
+    n.o1.stop(t + 0.15); n.o2.stop(t + 0.15);
+  }
+}
+// เสียงสั้น ๆ ตอนเปิดเสียงเตือน (ยืนยันว่าลำโพงดังและปลดล็อกเสียงของเบราว์เซอร์)
+function beep() {
+  const ac = audioCtx();
+  if (!ac) return;
+  const t = ac.currentTime, g = ac.createGain(), o = ac.createOscillator();
+  o.type = 'square'; o.connect(g); g.connect(ac.destination);
+  g.gain.setValueAtTime(0.0001, t);
+  for (let i = 0; i < 2; i++) { g.gain.setTargetAtTime(0.6, t + i * 0.25, 0.01); g.gain.setTargetAtTime(0.0001, t + i * 0.25 + 0.15, 0.01); }
+  o.frequency.setValueAtTime(1000, t); o.start(t); o.stop(t + 0.55);
+}
+
+function renderAlarmLock() {
+  const locked = alarm.active && !audioReady();
+  $('alarmLocked').hidden = !locked;
+  $('btnAlarmStop').textContent = locked ? 'เปิดเสียงเตือน' : 'หยุดเสียง (รับทราบ)';
+}
+function startAlarm(d, thr) {
+  alarm.active = true; alarm.at = Date.now();
+  if (!alarm.title) alarm.title = document.title;
+  updateAlarm(d, thr);
+  $('alarmOverlay').hidden = false;
+  sirenStart();
+  renderAlarmLock();
+  if (navigator.vibrate) { navigator.vibrate([500, 250, 500]); alarm.timers.push(setInterval(() => navigator.vibrate([500, 250, 500]), 2200)); }
+  let flip = false;
+  alarm.timers.push(setInterval(() => { flip = !flip; document.title = flip ? 'น้ำขุ่น! — AquaGuard' : alarm.title; }, 1000));
+  $('btnAlarmStop').focus();
+}
+function updateAlarm(d, thr) {
+  $('alarmNtu').textContent = fmtNum(d.ntu, 1);
+  $('alarmText').textContent = `มาตรฐาน ≤ ${fmtNum(thr, 1)} NTU · ตรวจพบเมื่อ ${fmtTime(alarm.at)} น. · ระบบจะเปิดวาล์วระบายเองเมื่อขุ่นต่อเนื่อง`;
+}
+function stopAlarm() {
+  if (!alarm.active) return;
+  alarm.active = false;
+  sirenStop();
+  if (navigator.vibrate) navigator.vibrate(0);
+  if (alarm.title) document.title = alarm.title;
+  $('alarmOverlay').hidden = true;
+}
+function checkAlarm(s) {
+  const d = s.device, thr = s.config.threshold_ntu, t = Date.now();
+  const turbid = !!(s.online && d.ntu != null && !d.sensor_fault && d.ntu > thr);
+  if (!turbid) {
+    if (!alarm.cleanSince) alarm.cleanSince = t;
+    if (t - alarm.cleanSince >= ALARM_REARM_MS) alarm.armed = true;
+    if (alarm.active && t - alarm.cleanSince >= ALARM_CLEAR_MS) { stopAlarm(); toast('น้ำกลับมาอยู่ในเกณฑ์มาตรฐานแล้ว — หยุดเสียงเตือน'); }
+    return;
+  }
+  alarm.cleanSince = 0;
+  if (alarm.active) { updateAlarm(d, thr); return; }
+  if (alarm.on && alarm.armed) { alarm.armed = false; startAlarm(d, thr); }
+}
+function renderAlarmToggle() {
+  const b = $('btnAlarm');
+  b.setAttribute('aria-pressed', String(alarm.on));
+  b.querySelector('use').setAttribute('href', alarm.on ? '#i-bell-ring' : '#i-bell-off');
+  b.querySelector('span').textContent = alarm.on ? 'เสียงเตือน' : 'ปิดเสียงเตือน';
+  b.title = alarm.on ? 'เสียงเตือนน้ำขุ่น: เปิดอยู่ (แตะเพื่อปิด)' : 'เสียงเตือนน้ำขุ่น: ปิดอยู่ (แตะเพื่อเปิด)';
+}
+function initAlarm() {
+  renderAlarmToggle();
+  const first = () => { unlockAudio(); if (audioReady()) { document.removeEventListener('pointerdown', first, true); document.removeEventListener('keydown', first, true); } };
+  document.addEventListener('pointerdown', first, true);
+  document.addEventListener('keydown', first, true);
+  $('btnAlarm').onclick = () => {
+    alarm.on = !alarm.on;
+    localStorage.setItem('aqAlarm', alarm.on ? '1' : '0');
+    renderAlarmToggle();
+    if (alarm.on) { unlockAudio(); beep(); alarm.armed = true; toast('เปิดเสียงเตือนน้ำขุ่นแล้ว — เปิดหน้านี้ค้างไว้และเปิดเสียงมือถือ'); if (status) checkAlarm(status); }
+    else { stopAlarm(); toast('ปิดเสียงเตือนน้ำขุ่นแล้ว (เฉพาะเครื่องนี้)'); }
+  };
+  $('btnAlarmStop').onclick = () => {
+    if (!audioReady()) { unlockAudio(); return; }          // แตะครั้งแรก = อนุญาตเสียง แล้วไซเรนดังทันที
+    stopAlarm(); toast('รับทราบแล้ว — จะเตือนอีกครั้งเมื่อน้ำใสแล้วกลับมาขุ่นใหม่');
+  };
+}
+
 // ---------------------------------------------------------------- render: status
 function renderStatus(s) {
   status = s;
+  checkAlarm(s);
   renderPlant(s);
   const d = s.device, cfg = s.config;
   const pill = $('onlinePill');
@@ -532,6 +669,7 @@ async function setMode(mode) {
 
 // ---------------------------------------------------------------- boot
 function boot() {
+  initAlarm();
   initCharts();
   initPlant();
   $('btnSettings').onclick = openSettings;

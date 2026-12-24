@@ -10,7 +10,11 @@
   const counts = { today: { count: 3, open_s: 640 }, month: { count: 8, open_s: 1497 }, year: { count: 462, open_s: 97247 }, total: 498 };
   function ev(type, level, message, ts = Date.now()) { events.unshift({ id: events.length + 1, ts, type, level, message }); }
 
+  // แผงเดโม: บังคับ 'turbid' / 'clear' หรือ null = สุ่มอัตโนมัติ
+  let force = null;
   function target(now) {
+    if (force === 'turbid') return 7.5 + Math.random() * 1.5;
+    if (force === 'clear') return 1.6 + Math.random() * 0.6;
     if (now >= nextSpike && now > spikeUntil) { spikeUntil = now + 25000 + Math.random() * 20000; nextSpike = spikeUntil + 60000 + Math.random() * 40000; }
     return now < spikeUntil ? 9 + Math.random() * 5 : 1.75 + Math.random() * 1;
   }
@@ -100,6 +104,15 @@
     if (p === '/api/calibrate') { cfg.clean_voltage = 3.9; return { ok: true, clean_voltage: 3.9 }; }
     return null;
   }
+  window.AQ_DEMO = {
+    set(m) {                                              // m: 'turbid' | 'clear' | null
+      force = m; spikeUntil = 0; nextSpike = Date.now() + (m ? 1e12 : 90000);
+      if (m === 'turbid') { ntu = Math.max(ntu, 7.2); cur = +ntu.toFixed(1); }
+      if (m === 'clear') { ntu = Math.min(ntu, 2.2); cur = +ntu.toFixed(1); }
+      if (m === 'clear' && cfg.mode === 'auto') aboveSince = 0;
+    },
+    get mode() { return force; }, get ntu() { return cur; }, get valve() { return valve; }, get cfg() { return cfg; },
+  };
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input, opts = {}) => {
     const url = typeof input === 'string' ? input : input.url;
