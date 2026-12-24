@@ -36,6 +36,7 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
     <symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></symbol>
+    <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742" /><path d="m2 2 20 20" /><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05" /></symbol>
     <symbol id="i-bell-ring" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M22 8c0-2.3-.8-4.3-2-6" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /><path d="M4 2C2.8 3.7 2 5.7 2 8" /></symbol>
   </svg>
   <!-- สภาพแวดล้อมรอบตัว (Spatial environment): ภูเขา–ทะเลสาบยามเย็น อยู่หลังหน้าต่างลอย -->
@@ -116,6 +117,10 @@
     <div class="top-right">
       <span id="onlinePill" class="pill pill-muted"><i class="dot"></i><span>กำลังเชื่อมต่อ…</span></span>
       <span id="lastSeen" class="muted small"></span>
+      <button id="btnAlarm" class="btn btn-glass alarm-toggle" type="button" aria-pressed="true" title="เสียงเตือนน้ำขุ่น">
+        <svg class="ic" aria-hidden="true"><use href="#i-bell-ring"/></svg>
+        <span>เสียงเตือน</span>
+      </button>
       <button id="btnSettings" class="btn btn-glass" type="button">
         <svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>
         ตั้งค่า
@@ -124,6 +129,18 @@
   </header>
 
   <div id="alertBanner" class="banner glass" hidden></div>
+
+  <!-- เสียงเตือนน้ำขุ่น: เต็มจอ + ไซเรน (เล่นได้เฉพาะตอนเปิดหน้าเว็บไว้) -->
+  <div id="alarmOverlay" class="alarm-ov" hidden role="alertdialog" aria-modal="true" aria-labelledby="alarmTitle" aria-describedby="alarmText">
+    <div class="alarm-card glass">
+      <svg class="ic alarm-ic" aria-hidden="true"><use href="#i-bell-ring"/></svg>
+      <h2 id="alarmTitle">น้ำขุ่นเกินมาตรฐาน!</h2>
+      <p class="alarm-ntu"><strong id="alarmNtu">--</strong> <span>NTU</span></p>
+      <p id="alarmText" class="muted"></p>
+      <p id="alarmLocked" class="small alarm-locked" hidden>เบราว์เซอร์ยังไม่อนุญาตให้เล่นเสียง — กดปุ่มด้านล่างเพื่อเปิดเสียงเตือน</p>
+      <button type="button" class="btn btn-primary alarm-stop" id="btnAlarmStop">หยุดเสียง</button>
+    </div>
+  </div>
 
   <main class="grid">
     <!-- แผนผังการไหลของน้ำผ่านเซ็นเซอร์ -->

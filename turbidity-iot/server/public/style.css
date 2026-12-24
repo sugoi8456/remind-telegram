@@ -457,7 +457,7 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
 .top-right { gap: var(--s1); justify-content: flex-end; min-width: 0; }
 @media (max-width: 900px) {
   .topbar { grid-template-columns: minmax(0, 1fr); padding: var(--s2); }
-  .top-right { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "user user user" "pill seen btn";
+  .top-right { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "user user user user" "pill seen alarm btn";
     align-items: center; gap: var(--s1) 12px; }
   #fbUser:not([hidden]) { grid-area: user; display: flex; justify-content: space-between; min-width: 0;
     padding-bottom: var(--s1); border-bottom: 1px solid rgba(255,255,255,.1); }
@@ -465,6 +465,8 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
   #onlinePill { grid-area: pill; }
   #lastSeen { grid-area: seen; min-width: 0; font-size: .78rem; line-height: 1.3; }
   #btnSettings { grid-area: btn; }
+  #btnAlarm { grid-area: alarm; }
+  .alarm-toggle span { display: none; }
   .ornament { gap: 4px; }
 }
 
@@ -572,3 +574,22 @@ h1 { font-size: clamp(1.15rem, 1rem + .6vw, 1.45rem); line-height: 1.2; }
 :root { --text-2: rgba(255, 255, 255, 0.80); }   /* ตัวหนังสือรองสว่างขึ้น ให้คอนทราสต์ ≥ 4.5:1 บนกระจกใส */
 .plant-card.glass { background: rgba(36, 46, 68, 0.56); }   /* การ์ดที่อยู่หน้าแสงอาทิตย์ตก: กระจกทึบขึ้นนิด ให้ตัวหนังสืออ่านชัด */
 @media (max-width: 720px) { .plant-card.glass, .topbar.glass { background: rgba(30, 40, 62, 0.64); } }
+
+/* ---------- เสียงเตือนน้ำขุ่น ---------- */
+.alarm-toggle[aria-pressed="false"] { opacity: .7; }
+.alarm-toggle[aria-pressed="true"] svg { color: var(--warning); }
+.alarm-ov { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px;
+  background: rgba(120, 8, 16, .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: alarmPulse 1.1s ease-in-out infinite; }
+.alarm-ov[hidden] { display: none; }
+@keyframes alarmPulse { 50% { background: rgba(200, 20, 30, .72); } }
+.alarm-card { width: min(400px, 100%); padding: 28px 24px; border-radius: 28px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  box-shadow: 0 0 0 3px rgba(255, 90, 95, .8), 0 24px 60px rgba(0, 0, 0, .45); }
+.alarm-card h2 { margin: 0; font-size: 1.6rem; color: #fff; }
+.alarm-card p { margin: 0; }
+.alarm-ic { width: 72px; height: 72px; color: var(--critical); animation: alarmShake .5s ease-in-out infinite; }
+@keyframes alarmShake { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+.alarm-ntu strong { font-size: 3.4rem; line-height: 1; color: #ffd0d1; font-variant-numeric: tabular-nums; }
+.alarm-ntu span { font-size: 1.1rem; opacity: .8; }
+.alarm-locked { color: var(--warning); }
+.alarm-stop { width: 100%; justify-content: center; min-height: 52px; font-size: 1.1rem; margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .alarm-ov, .alarm-ic { animation: none; } }

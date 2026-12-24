@@ -118,12 +118,21 @@ async function waitFor(fn, ms, every = 200) {
 
   console.log('[5] อัตโนมัติ: น้ำขุ่น → เปิดเอง, น้ำใส → ปิดเอง (หน้าเว็บอัปเดตตาม)');
   t = Date.now(); setSensor(3.0);
+  const alarmState = (p) => p.evaluate(() => ({ active: window.AQ_ALARM.active, sound: !!window.AQ_ALARM.nodes && window.AQ_ALARM.ac?.state === 'running', on: window.AQ_ALARM.on }));
+  check(await waitFor(() => page.locator('#alarmOverlay').isVisible(), 9000), 'ตรวจพบน้ำขุ่น → หน้าเตือนเต็มจอ "น้ำขุ่นเกินมาตรฐาน!"');
+  check((await alarmState(page)).sound, 'ไซเรนดัง (Web Audio ทำงาน)');
+  check(await page.locator('#alarmNtu').textContent().then((x) => parseFloat(x.replace(/,/g, '')) > 5), 'หน้าเตือนแสดงค่า NTU ที่ตรวจพบ');
+  await page.screenshot({ path: path.join(OUT, 'm15-alarm.png') });
   const aon = await waitFor(() => relayAt('ON', t), 20000, 100);
   check(aon && aon.t - t >= 9500, `น้ำขุ่น ~10 วินาที → เปิดเอง${aon ? ` (${((aon.t - t) / 1000).toFixed(1)} วิ)` : ''}`);
   check(await waitFor(() => page.locator('#eventList').textContent().then((x) => x.includes('น้ำขุ่นเกินมาตรฐาน')), 15000), 'รายการเหตุการณ์: เปิดวาล์ว — น้ำขุ่นเกินมาตรฐาน');
   t = Date.now(); setSensor(4.2);
   const aoff = await waitFor(() => relayAt('OFF', t), 20000, 100);
   check(aoff, 'น้ำใส ~10 วินาที → ปิดเอง');
+  check(await waitFor(() => page.locator('#alarmOverlay').isHidden(), 12000) && !(await alarmState(page)).active, 'น้ำกลับมาใส → หยุดเสียงเตือนเอง');
+  await page.click('#btnAlarm');
+  check((await page.locator('#btnAlarm').getAttribute('aria-pressed')) === 'false' && await page.evaluate(() => localStorage.getItem('aqAlarm')) === '0', 'ปุ่มปิดเสียงเตือน (จำค่าไว้ในเครื่อง)');
+  // หน้าของผู้ดูแลปิดเสียงไว้ตลอดการทดสอบที่เหลือ (ขั้นคาลิเบรตทำให้ค่าเกินมาตรฐานชั่วคราว)
   check(await waitFor(() => page.locator('#eventList').textContent().then((x) => x.includes('น้ำใสกลับสู่มาตรฐาน')), 15000), 'รายการเหตุการณ์: ปิดวาล์ว — น้ำใสกลับสู่มาตรฐาน');
   check(await waitFor(() => page.locator('#kToday').textContent().then((x) => +x >= 2), 15000), 'KPI วันนี้เปิดวาล์ว ≥ 2 ครั้ง');
 
@@ -343,14 +352,18 @@ async function waitFor(fn, ms, every = 200) {
   check(denied(await asUser(sn.idToken, 'PUT', `/devices/${DEVID}/public_view`, true)), 'บัญชีทั่วไป (ไม่ใช่ผู้ดูแล) เปิด/ปิดการเข้าชมไม่ได้');
 
   // หน้าเว็บของผู้เข้าชม (มือถืออีกเครื่อง ไม่ได้ล็อกอิน)
-  const vctx = await browser.newContext({ ...iphone });
-  await vctx.addInitScript(() => { window.AQ_EMULATOR = { auth: '127.0.0.1:9099', db: '127.0.0.1:9000' }; });
-  await vctx.route('https://www.gstatic.com/firebasejs/**', (r) => {
-    const f = path.join(SDK_DIR, path.basename(new URL(r.request().url()).pathname));
-    r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(f) });
-  });
-  await vctx.route(/fonts\.(googleapis|gstatic)\.com|apis\.google\.com/, (r) => r.abort());
-  await vctx.route(/^http:\/\/localhost:8765\/(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
+  const visitorCtx = async (b) => {
+    const c = await b.newContext({ ...iphone });
+    await c.addInitScript(() => { window.AQ_EMULATOR = { auth: '127.0.0.1:9099', db: '127.0.0.1:9000' }; });
+    await c.route('https://www.gstatic.com/firebasejs/**', (r) => {
+      const f = path.join(SDK_DIR, path.basename(new URL(r.request().url()).pathname));
+      r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(f) });
+    });
+    await c.route(/fonts\.(googleapis|gstatic)\.com|apis\.google\.com/, (r) => r.abort());
+    await c.route(/^http:\/\/localhost:8765\/(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
+    return c;
+  };
+  const vctx = await visitorCtx(browser);
   const vp = await vctx.newPage();
   const verr = [];
   vp.on('pageerror', (e) => verr.push(e.message));
@@ -379,6 +392,33 @@ async function waitFor(fn, ms, every = 200) {
   await vp2.goto(SITE + '?view');
   check(await waitFor(() => vp2.evaluate(() => document.body.classList.contains('fb-visitor')), 10000) && await vp2.locator('.fb-gate').isHidden(), 'ลิงก์ ?view → เข้าโหมดผู้เข้าชมทันที');
   await vp2.close();
+  // เสียงเตือนบนหน้าผู้เข้าชม: เปิดอยู่เป็นค่าเริ่มต้น · กดรับทราบได้ · ลิงก์ ?view ที่ยังไม่แตะจอ → ปุ่ม "เปิดเสียงเตือน"
+  t = Date.now(); setSensor(3.0);
+  check(await waitFor(() => vp.locator('#alarmOverlay').isVisible(), 9000) && (await alarmState(vp)).sound, 'ผู้เข้าชมได้ยินเสียงเตือนน้ำขุ่นด้วย');
+  await vp.screenshot({ path: path.join(OUT, 'm16-alarm-visitor.png') });
+  // Chromium แบบไม่มีจอไม่บังคับกฎ "ต้องแตะก่อนจึงมีเสียง" → จำลองกฎของมือถือจริง: AudioContext เริ่มแบบ suspended
+  // และ resume() ได้เฉพาะตอนผู้ใช้กำลังแตะจอ
+  const vp3 = await vctx.newPage();
+  await vp3.addInitScript(() => {
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      constructor(...a) { super(...a); this._locked = true; super.suspend(); }
+      get state() { return this._locked ? 'suspended' : super.state; }
+      resume() { if (navigator.userActivation && navigator.userActivation.isActive) { this._locked = false; return super.resume(); } return Promise.resolve(); }
+    };
+  });
+  await vp3.goto(SITE + '?view');
+  check(await waitFor(() => vp3.locator('#alarmOverlay').isVisible(), 9000) && await vp3.locator('#alarmLocked').isVisible()
+    && (await vp3.locator('#btnAlarmStop').textContent()).includes('เปิดเสียงเตือน'), 'เปิดลิงก์โดยยังไม่แตะจอ → ขอให้กด "เปิดเสียงเตือน"');
+  await vp3.click('#btnAlarmStop');
+  check(await waitFor(async () => (await alarmState(vp3)).sound, 4000) && await vp3.locator('#alarmLocked').isHidden(), 'กด "เปิดเสียงเตือน" → ไซเรนดัง');
+  await vp3.click('#btnAlarmStop');
+  check(await waitFor(() => vp3.locator('#alarmOverlay').isHidden(), 3000) && !(await alarmState(vp3)).active, 'กด "หยุดเสียง (รับทราบ)" → เงียบ');
+  await sleep(3500);
+  check(await vp3.locator('#alarmOverlay').isHidden(), 'รับทราบแล้วไม่เตือนซ้ำระหว่างที่น้ำยังขุ่น');
+  await vp3.close();
+  setSensor(4.2);
+  check(await waitFor(() => relayAt('OFF', t), 25000, 100) && await waitFor(() => vp.locator('#alarmOverlay').isHidden(), 12000), 'น้ำใส → วาล์วปิดและหน้าผู้เข้าชมหยุดเตือน');
   // ผู้ดูแลปิดสวิตช์ → ผู้เข้าชมถูกตัดออกทันที
   await page.click('#btnSettings');
   await page.click('#fbPublicOn');
